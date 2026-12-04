@@ -2036,12 +2036,16 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
         function ccAutoQuad(srcCv, maxW) {
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
-            for (const T of [null, 'paper', 'rect', 'rectn', 'papern', 46, 60]) {
-                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : (T === 'papern') ? ccPaperQuad(srcCv, maxW, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, maxW, T) : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
-                if (!q) continue;
-                const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
-                if (!best || cost < best.cost) best = { q, cost };
-                if (cost < 9) break;
+            const scales = maxW >= 480 ? [maxW, 900] : [maxW];
+            for (const mw of scales) {
+                if (best && best.cost < 12) break;
+                for (const T of ['b50', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60, 'paper', 'rect', 'rectn', 'papern']) {
+                    let q = null; try { q = (typeof T === 'string' && T[0] === 'b') ? ccBarsQuad(srcCv, mw, +T.slice(1)) : (T === 'paper') ? ccPaperQuad(srcCv, mw) : (T === 'papern') ? ccPaperQuad(srcCv, mw, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, mw, T) : ccQuadFromCanvas(srcCv, mw, T); } catch (e) { q = null; }
+                    if (!q) continue;
+                    const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
+                    if (!best || cost < best.cost) best = { q, cost };
+                    if (cost < 9) break;
+                }
             }
             return best ? best.q : null;
         }
@@ -2082,6 +2086,28 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             return best.c.map(p => ({ x: p[1] / sc, y: p[2] / sc }));
         }
 
+        /* Nur über die schwarzen Balken: dunkle, farblose Teile zusammenfassen (hilft, wenn die Karte klein auf hellem Blatt liegt) */
+        function ccBarsQuad(srcCv, maxW, T) {
+            const sc = Math.min(1, maxW / srcCv.width), w = Math.round(srcCv.width * sc), h = Math.round(srcCv.height * sc), n = w * h;
+            const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(srcCv, 0, 0, w, h);
+            const d = g.getImageData(0, 0, w, h).data; let m = new Uint8Array(n);
+            for (let i = 0; i < n; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); m[i] = (mx < T && (mx - mn) < 0.25 * mx + 8) ? 1 : 0; }
+            const o = new Uint8Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m[i] || m[i - 1] || m[i + 1] || m[i - w] || m[i + w]) o[i] = 1; } m = o;
+            const lab = new Int32Array(n), stack = new Int32Array(n), comps = []; let cur = 0;
+            for (let s0 = 0; s0 < n; s0++) {
+                if (!m[s0] || lab[s0]) continue; cur++; let sp = 0; stack[sp++] = s0; lab[s0] = cur; const c = { cnt: 0, x0: w, x1: 0, y0: h, y1: 0, a1: [1e9, 0, 0], a2: [-1e9, 0, 0], b1: [1e9, 0, 0], b2: [-1e9, 0, 0] };
+                while (sp) { const i = stack[--sp], x = i % w, y = (i / w) | 0; c.cnt++; if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+                    const sm = x + y, df = x - y; if (sm < c.a1[0]) c.a1 = [sm, x, y]; if (sm > c.a2[0]) c.a2 = [sm, x, y]; if (df < c.b1[0]) c.b1 = [df, x, y]; if (df > c.b2[0]) c.b2 = [df, x, y];
+                    if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = cur; stack[sp++] = i - 1; } if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = cur; stack[sp++] = i + 1; }
+                    if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = cur; stack[sp++] = i - w; } if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = cur; stack[sp++] = i + w; } }
+                comps.push(c);
+            }
+            const ok = comps.filter(c => c.cnt >= n * 0.0003); if (!ok.length) return null;
+            const seed = ok.reduce((a, c) => (c.x1 - c.x0 + c.y1 - c.y0) > (a.x1 - a.x0 + a.y1 - a.y0) ? c : a, ok[0]);
+            const sw = seed.x1 - seed.x0, sh = seed.y1 - seed.y0, mg = 0.5 * Math.max(sw, sh), u = { a1: seed.a1, a2: seed.a2, b1: seed.b1, b2: seed.b2 };
+            ok.forEach(c => { const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2; if (c === seed || (cx > seed.x0 - mg && cx < seed.x1 + mg && cy > seed.y0 - mg && cy < seed.y1 + mg && c.cnt < seed.cnt * 1.0)) { if (c.a1[0] < u.a1[0]) u.a1 = c.a1; if (c.a2[0] > u.a2[0]) u.a2 = c.a2; if (c.b1[0] < u.b1[0]) u.b1 = c.b1; if (c.b2[0] > u.b2[0]) u.b2 = c.b2; } });
+            return [u.a1, u.b2, u.a2, u.b1].map(p => ({ x: p[1] / sc, y: p[2] / sc }));
+        }
         /* Alternative: helles Papier finden und die schwarzen Randbalken dazunehmen (hilft bei dunklem Untergrund) */
         function ccPaperQuad(srcCv, maxW, mode) {
             const sc = Math.min(1, maxW / srcCv.width), w = Math.round(srcCv.width * sc), h = Math.round(srcCv.height * sc), n = w * h;
@@ -2276,8 +2302,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (rp) pre = { c: rp.c, cost: rp.cost };
                 if (q && rp && rp.cost < 26) {
                     const xs = q.map(p => p.x), ys = q.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), bw = x1 - x0, bh = y1 - y0, m = Math.max(bw, bh);
-                    const cx0 = Math.max(0, Math.round(x0 - 0.22 * m)), cx1 = Math.min(cc.w, Math.round(x1 + 0.22 * m)), cy0 = Math.max(0, Math.round(y0 - 0.5 * m)), cy1 = Math.min(cc.h, Math.round(y1 + 0.2 * m));
-                    if (cx1 - cx0 > 200 && cy1 - cy0 > 200 && (cx1 - cx0) * (cy1 - cy0) < cc.w * cc.h * 0.8) {
+                    const cx0 = Math.max(0, Math.round(x0 - 0.6 * m)), cx1 = Math.min(cc.w, Math.round(x1 + 0.6 * m)), cy0 = Math.max(0, Math.round(y0 - 0.55 * m)), cy1 = Math.min(cc.h, Math.round(y1 + 0.3 * m));
+                    if (cx1 - cx0 > 200 && cy1 - cy0 > 200 && (cx1 - cx0) * (cy1 - cy0) < cc.w * cc.h * 0.92) {
                         const nc = document.createElement('canvas'); nc.width = cx1 - cx0; nc.height = cy1 - cy0;
                         nc.getContext('2d', { willReadFrequently: true }).drawImage(cc.src, cx0, cy0, nc.width, nc.height, 0, 0, nc.width, nc.height);
                         cc.src = nc; cc.w = nc.width; cc.h = nc.height; cc.data = null; off = { x: cx0, y: cy0 };

@@ -2238,8 +2238,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             ov.style.display = 'block';
             ov.innerHTML = `<div class="cc-box">
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
-                ${card ? '<button type="button" class="cc-b pri" onclick="ccCamOpen()">📷 Kamera mit Rahmen öffnen</button>' : ''}
-                <button type="button" class="cc-b${card ? '' : ' pri'}" onclick="document.getElementById('ccFile').click()">Foto auswählen / aufnehmen</button>
+                
+                <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto aufnehmen / auswählen</button>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
                 <canvas id="ccCv" class="cc-cv"></canvas>
                 <div class="cc-modes" id="ccModes"></div>
@@ -2401,7 +2401,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccRedo() { cc.corners = []; cc.mode = 'corners'; cc.auto = 'manual'; ccDraw(); ccRender(); }
         function ccActHtml() {
             const stored = ccCards()[cc.k], n = cc.refs.filter(r => ccVal(r) !== null).length;
-            if (ccUsesCard()) return (cc.src ? `<button type="button" class="cc-b" onclick="ccAutoAgain()">Ecken automatisch versuchen (statt Punkte)</button>` : '') + `<button type="button" class="cc-b" onclick="ccPointStart()">Punkte neu antippen</button><button type="button" class="cc-b" onclick="ccManual(true)">Eigene Karte antippen</button>`;
+            if (ccUsesCard()) return `<button type="button" class="cc-b" onclick="ccPointStart()">Punkte neu antippen</button><button type="button" class="cc-b" onclick="ccManual(true)">Eigene Karte antippen</button>`;
             return (cc.card ? `<button type="button" class="cc-b" onclick="ccManual(false)">Hinterlegte Karte nutzen</button>` : '')
                 + (stored ? `<button type="button" class="cc-b" onclick="ccUseStored(${cc.useStored ? 'false' : 'true'})">${cc.useStored ? 'Felder selbst antippen' : 'Gespeicherte Karte nutzen'}</button>` : '')
                 + (!cc.useStored && n >= 2 ? `<button type="button" class="cc-b" onclick="ccSaveCard()">Karte merken</button>` : '')

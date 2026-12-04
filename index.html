@@ -2270,22 +2270,24 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.src.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cc.w, cc.h);
             cc.data = null;
             /* Ausschnitt: auf die Karte (plus Platz für die Küvette) zuschneiden, damit sie groß genug zum Antippen ist */
+            let pre = null, off = { x: 0, y: 0 };
             if (ccUsesCard()) { try {
                 const q = ccAutoQuad(), pk = q ? ccPickRot(q) : null, rp = pk ? ccRepair(pk.c) : null;
+                if (rp) pre = { c: rp.c, cost: rp.cost };
                 if (q && rp && rp.cost < 26) {
                     const xs = q.map(p => p.x), ys = q.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), bw = x1 - x0, bh = y1 - y0, m = Math.max(bw, bh);
                     const cx0 = Math.max(0, Math.round(x0 - 0.22 * m)), cx1 = Math.min(cc.w, Math.round(x1 + 0.22 * m)), cy0 = Math.max(0, Math.round(y0 - 0.5 * m)), cy1 = Math.min(cc.h, Math.round(y1 + 0.2 * m));
                     if (cx1 - cx0 > 200 && cy1 - cy0 > 200 && (cx1 - cx0) * (cy1 - cy0) < cc.w * cc.h * 0.8) {
                         const nc = document.createElement('canvas'); nc.width = cx1 - cx0; nc.height = cy1 - cy0;
                         nc.getContext('2d', { willReadFrequently: true }).drawImage(cc.src, cx0, cy0, nc.width, nc.height, 0, 0, nc.width, nc.height);
-                        cc.src = nc; cc.w = nc.width; cc.h = nc.height; cc.data = null;
+                        cc.src = nc; cc.w = nc.width; cc.h = nc.height; cc.data = null; off = { x: cx0, y: cy0 };
                     }
                 }
             } catch (e) {} }
             cc.guide = guide ? guide.map(p => ({ x: p.x * sc, y: p.y * sc })) : null;
             const cv = document.getElementById('ccCv'); cv.width = cc.w; cv.height = cc.h; cv.style.display = 'block';
             cc.sample = null; cc.white = null; cc.whiteXY = null; cc.refs = []; cc.corners = []; cc.pointMode = false; cc.ptTaps = []; cc.auto = ''; cc.mode = ccUsesCard() ? 'corners' : 'sample';
-            if (ccUsesCard()) ccPointStart();
+            if (ccUsesCard()) { ccPointStart(); ccAutoPoints(pre ? { c: pre.c.map(p => ({ x: p.x - off.x, y: p.y - off.y })), cost: pre.cost } : null); }
             ccDraw(); ccRender();
         }
         function ccLoad(inp) {
@@ -2377,7 +2379,49 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         /* Alle Punkte selbst antippen: 8 Farbfelder, Weißabgleich, Küvette – ganz ohne Ecken */
         function ccPtList() { const l = []; ['high', 'low'].forEach(row => cc.card[row].forEach((r, idx) => l.push({ row, idx, v: r.v }))); return l; }
-        function ccPointStart() { cc.pointMode = true; cc.ptTaps = []; cc.white = null; cc.whiteXY = null; cc.sample = null; cc.corners = []; cc.auto = 'points'; cc.mode = 'points'; ccDraw(); ccRender(); }
+        function ccPointStart() { cc.autoPts = false; cc.pointMode = true; cc.ptTaps = []; cc.white = null; cc.whiteXY = null; cc.sample = null; cc.corners = []; cc.auto = 'points'; cc.mode = 'points'; ccDraw(); ccRender(); }
+        /* Referenzpunkte + Weiß automatisch vorbelegen (aus der erkannten Karte); jeder Punkt lässt sich ziehen. Die Küvette tippt der Nutzer selbst. */
+        /* Feinabgleich: Vorlage (waagerechte Mittellinie + 3 senkrechte Balken, Felder hell) per Mustersuche auf die schwarzen Balken im Foto legen */
+        function ccRefine(c4) {
+            try {
+                const sc = Math.min(1, 420 / cc.w), w = Math.round(cc.w * sc), h = Math.round(cc.h * sc), n = w * h;
+                const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cc.src, 0, 0, w, h);
+                const d = g.getImageData(0, 0, w, h).data, L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+                const grid = ccBandGrid(c4); if (grid.length < 20) return c4;
+                const wh = ccMed(grid.map(q => 0.3 * q.rgb[0] + 0.59 * q.rgb[1] + 0.11 * q.rgb[2]));
+                let D = new Float32Array(n); for (let i = 0; i < n; i++) D[i] = Math.max(0, Math.min(1, (0.55 * wh - L[i]) / (0.4 * wh)));
+                for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a += D[(y + dy) * w + x + dx]; o[y * w + x] = a / 9; } D = o; }
+                const at = (x, y) => { x = Math.round(x); y = Math.round(y); return (x < 0 || y < 0 || x >= w || y >= h) ? 0 : D[y * w + x]; };
+                const bars = [], cent = [];
+                [0.256, 0.497, 0.738].forEach(u => { for (let k = 0; k <= 10; k++) bars.push([u, 0.38 + k * 0.03]); });
+                for (let k = 0; k <= 26; k++) bars.push([0.08 + k * 0.032, 0.501]);
+                ['high', 'low'].forEach(r => cc.card[r].forEach(q => cent.push([q.u, q.w])));
+                const score = cs => { const m = ccHomography(cs); if (!m) return -1; let a = 0, b = 0; bars.forEach(p => { const q = m(p[0], p[1]); a += at(q.x, q.y); }); cent.forEach(p => { const q = m(p[0], p[1]); b += at(q.x, q.y); }); return a / bars.length - 0.6 * b / cent.length; };
+                const start = c4.map(p => ({ x: p.x * sc, y: p.y * sc })), lim = 0.07 * ccCardW(start);
+                let cur = start.map(p => ({ ...p })), best = score(cur); const s0 = best;
+                for (const step of [8, 4, 2, 1]) for (let it = 0; it < 4; it++) { let imp = false;
+                    for (let i = 0; i < 4; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+                        const tr = cur.map(p => ({ ...p })); tr[i].x += dx * step; tr[i].y += dy * step;
+                        if (Math.hypot(tr[i].x - start[i].x, tr[i].y - start[i].y) > lim) continue;
+                        const sc2 = score(tr); if (sc2 > best + 1e-4) { best = sc2; cur = tr; imp = true; } }
+                    if (!imp) break; }
+                if (best < s0 + 0.01) return c4;
+                const out = cur.map(p => ({ x: p.x / sc, y: p.y / sc }));
+                return ccQuadCost(out) <= ccQuadCost(c4) + 0.5 ? out : c4;
+            } catch (e) { return c4; }
+        }
+        function ccAutoPoints(pre) {
+            try {
+                let rp = pre; if (!rp) { const q = ccAutoQuad(), pk = q ? ccPickRot(q) : null; rp = pk ? ccRepair(pk.c) : null; }
+                if (!rp || rp.cost > 14) return;
+                const c4 = ccRefine(rp.c), sd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), asp = (sd(c4[0], c4[1]) + sd(c4[3], c4[2])) / (sd(c4[0], c4[3]) + sd(c4[1], c4[2])); if (!(asp > 0.9 && asp < 1.35)) return;
+                const sp = ccSwatchPts(c4); if (!sp) return;
+                const taps = ccPtList().map(st => { const p = sp.find(z => z.row === st.row && z.idx === st.idx); return p ? { x: p.x, y: p.y, rgb: p.rgb, v: st.v, row: st.row, idx: st.idx } : null; });
+                if (taps.some(t => !t)) return;
+                const w = ccHomography(c4)(0.5, 0.82); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
+                cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
+            } catch (e) {}
+        }
         function ccTapPts() { return cc.ptTaps.length === 8 ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }
         /* Lupe + Ziehen: Punkt gedrückt halten, Lupe zeigt die Stelle, loslassen setzt. Gesetzte Punkte lassen sich anfassen und verschieben. */
         function ccPtrInit() {
@@ -2487,7 +2531,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let t = '', sub = '';
             if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) { t = `Schritt ${cc.ptTaps.length + 1} von 10 · Feld ${fmtNum(st.v)}`; sub = st.row === 'high' ? 'Mitte antippen · Reihe mit den kräftigeren Farben' : 'Mitte antippen · Reihe mit den helleren Farben'; } }
             else if (cc.mode === 'white') { t = 'Schritt 9 von 10 · Weißabgleich'; sub = 'Weiße Stelle der Karte antippen (kein Schatten, nicht die Küvette)'; }
-            else if (cc.mode === 'sample') { if (!cc.sample) { t = 'Schritt 10 von 10 · Küvette'; sub = 'Mitte der Küvette antippen'; } else { t = '✓ Alle Punkte gesetzt'; sub = 'Ergebnis steht unten. Zum Korrigieren erneut tippen.'; } }
+            else if (cc.mode === 'sample') { if (!cc.sample && cc.autoPts) { t = 'Punkte automatisch gesetzt'; sub = 'Prüfen (falsche Punkte ziehen), dann Mitte der Küvette antippen'; } else if (!cc.sample) { t = 'Schritt 10 von 10 · Küvette'; sub = 'Mitte der Küvette antippen'; } else { t = '✓ Alle Punkte gesetzt'; sub = 'Ergebnis steht unten. Zum Korrigieren erneut tippen.'; } }
             if (!t) { pop.style.display = 'none'; return; }
             pop.innerHTML = `<b>${t}</b><br><span>${sub}</span>`; pop.style.display = 'block';
         }
@@ -2502,6 +2546,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach tippst du Schritt für Schritt: 8 Farbfelder, Weißabgleich, Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
             else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${st.row === 'high' ? 'Reihe mit den kräftigeren Farben' : 'Reihe mit den helleren Farben'}). Schritt ${cc.ptTaps.length + 1} von 8.` : ''; }
             else if (cc.pointMode && cc.mode === 'white') hint.innerHTML = 'Jetzt <b>Weißabgleich</b>: tippe auf eine <b>weiße Stelle der Karte</b> (nicht im Schatten, nicht auf der Küvette).';
+            else if (cc.pointMode && cc.mode === 'sample' && cc.autoPts && !cc.sample) hint.innerHTML = '✓ Referenzfelder und Weißabgleich automatisch gesetzt. <b>Prüfe die Punkte</b>: ein falscher Punkt lässt sich gedrückt halten und verschieben. Dann <b>tippe auf die Mitte der Küvette</b>.';
             else if (cc.pointMode && cc.mode === 'sample') hint.innerHTML = cc.sample ? 'Probe gesetzt. Stimmt die Stelle nicht, tippe die Küvettenmitte erneut.' : 'Zum Schluss: tippe auf die <b>Mitte der Küvette</b>. Danach kommt das Ergebnis.';
             else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok') && !cc.sample) hint.innerHTML = '✓ Karte erkannt. Prüfe die <b>rosa Ecken</b> (müssen an den äußeren Balkenenden liegen). Dann <b>tippe auf die Mitte der Küvette</b> im Foto. Danach kommt das Ergebnis.';
             else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok')) hint.innerHTML = cc.sampleCup ? '✓ Karte und Küvette automatisch erkannt (grünes <b>P</b> = Mitte der Küvette). Stimmt die Stelle nicht, tippe auf die Küvettenmitte.' : cc.sampleRing ? '✓ Karte erkannt. Die Probe wird am <b>Mittelpunkt des Kreises</b> gemessen (grünes <b>P</b>, Mitte oben im weißen Streifen). Steht die Küvette woanders, tippe auf ihre Mitte.' : '✓ Karte und gefärbte Probe automatisch erkannt (grünes <b>P</b>). Stimmt die Stelle nicht, tippe die Probe selbst an.';

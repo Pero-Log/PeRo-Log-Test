@@ -1178,7 +1178,7 @@
         .cc-res .w { color: #ffb84d; font-size: 0.8rem; margin-top: 4px; }
 </style>
 </head>
-<body><div style="position:fixed;top:0;left:8px;z-index:99999;font:800 10px -apple-system,sans-serif;background:#ff9f1c;color:#000;padding:2px 7px 3px;border-radius:0 0 7px 7px;pointer-events:none;letter-spacing:.08em">TEST</div>
+<body><div style="position:fixed;top:env(safe-area-inset-top,0px);left:8px;z-index:99999;font:800 10px -apple-system,sans-serif;background:#ff9f1c;color:#000;padding:2px 7px 3px;border-radius:0 0 7px 7px;pointer-events:none;letter-spacing:.08em">TEST</div>
 
     <header>
         <div class="brand">
@@ -1455,8 +1455,21 @@
 
     </div>
 
-    <script>/* TEST-Build: eigener Speicher-Namensraum, damit die echte App unberührt bleibt */
-const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k, v) => window.localStorage.setItem('TEST_' + k, v), removeItem: k => window.localStorage.removeItem('TEST_' + k) };
+    <script>/* TEST-Build: eigener Speicher-Namensraum pro Becken, damit die echte App und jedes Becken autark bleiben */
+const TANK_META = 'TESTMETA_tanks', TANK_ACTIVE = 'TESTMETA_active';
+function tanksLoad() { try { const t = JSON.parse(window.localStorage.getItem(TANK_META)); if (Array.isArray(t) && t.length) return t; } catch (e) {} return null; }
+function tanksSave(t) { try { window.localStorage.setItem(TANK_META, JSON.stringify(t)); } catch (e) {} }
+(function () {
+    let t = tanksLoad();
+    if (!t) {
+        t = [{ id: 'a', name: 'Becken 1' }]; tanksSave(t);
+        try { Object.keys(window.localStorage).filter(k => /^TEST_(pepeaqua_|pero_)/.test(k)).forEach(k => { window.localStorage.setItem('TEST_a_' + k.slice(5), window.localStorage.getItem(k)); window.localStorage.removeItem(k); }); } catch (e) {}
+    }
+    let act = null; try { act = window.localStorage.getItem(TANK_ACTIVE); } catch (e) {}
+    if (!t.some(x => x.id === act)) { act = t[0].id; try { window.localStorage.setItem(TANK_ACTIVE, act); } catch (e) {} }
+    window.TANK_ID = act;
+})();
+const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' + k), setItem: (k, v) => window.localStorage.setItem('TEST_' + TANK_ID + '_' + k, v), removeItem: k => window.localStorage.removeItem('TEST_' + TANK_ID + '_' + k) };
 </script>
 <script>
         // Thresholds structure definitions
@@ -4939,9 +4952,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
         const BACKUP_KEYS = ['pero_salt', 'pepeaqua_records', 'pepeaqua_gallery', 'pepeaqua_reminders', 'pepeaqua_remtimes', 'pepeaqua_remstarts', 'pepeaqua_remreps', 'pepeaqua_tasks', 'pepeaqua_chart_prefs', 'pepeaqua_settings', 'pepeaqua_followups', 'pepeaqua_thresholds', 'pepeaqua_methods', 'pepeaqua_dosing'];
 
         function buildBackup() {
-            const data = {};
-            BACKUP_KEYS.forEach(k => { const v = LS.getItem(k); if (v !== null) data[k] = v; });
-            return JSON.stringify({ app: 'pero-log', version: 1, created: new Date().toISOString(), data });
+            const tl = tanksLoad() || [{ id: 'a', name: 'Becken 1' }], tk = {};
+            tl.forEach(t => {
+                const p = 'TEST_' + t.id + '_', d = {};
+                Object.keys(window.localStorage).filter(k => k.indexOf(p) === 0).forEach(k => { d[k.slice(p.length)] = window.localStorage.getItem(k); });
+                tk[t.id] = { name: t.name, data: d };
+            });
+            return JSON.stringify({ app: 'pero-log', version: 2, created: new Date().toISOString(), active: TANK_ID, tanks: tk });
         }
 
         function renderBackupInfo() {
@@ -4949,7 +4966,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             const el = document.getElementById('backupInfo');
             if (!el) return;
             const n = records.length;
-            el.innerHTML = `${n} Einträge gespeichert · Letztes Backup: <b>${t ? fmtDateTime(t) : 'noch nie'}</b>`;
+            el.innerHTML = `${n} Einträge in diesem Becken · Backup sichert alle Becken · Letztes Backup: <b>${t ? fmtDateTime(t) : 'noch nie'}</b>`;
         }
 
         function markBackup() {
@@ -4989,8 +5006,20 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
         function restoreFromText(text) {
             let obj;
             try { obj = JSON.parse(text); } catch (e) { alert('Das ist kein gültiges Backup.'); return; }
+            if (obj && obj.app === 'pero-log' && obj.tanks && typeof obj.tanks === 'object') {
+                const ids = Object.keys(obj.tanks);
+                if (!ids.length) { alert('Das Backup enthält keine Becken.'); return; }
+                if (!confirm('Backup mit ' + ids.length + ' Becken einspielen? ALLE Becken und Daten auf diesem Gerät werden ersetzt.')) return;
+                try {
+                    Object.keys(window.localStorage).filter(k => k.indexOf('TEST_') === 0).forEach(k => window.localStorage.removeItem(k));
+                    ids.forEach(id => { const t = obj.tanks[id] || {}, d = t.data || {}; Object.keys(d).forEach(k => { if (typeof d[k] === 'string') window.localStorage.setItem('TEST_' + id + '_' + k, d[k]); }); });
+                    tanksSave(ids.map(id => ({ id, name: String((obj.tanks[id] || {}).name || ('Becken ' + id)) })));
+                    window.localStorage.setItem(TANK_ACTIVE, ids.indexOf(obj.active) >= 0 ? obj.active : ids[0]);
+                } catch (e) { alert('Einspielen fehlgeschlagen: ' + e.message); return; }
+                location.reload(); return;
+            }
             if (!obj || (obj.app !== 'pero-log' && obj.app !== 'reeflog') || !obj.data || typeof obj.data !== 'object') { alert('Das ist kein gültiges PeRo-Log-Backup.'); return; }
-            if (!confirm('Backup einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.')) return;
+            if (!confirm('Backup (ein Becken) einspielen? Die Daten des aktuellen Beckens werden ersetzt.')) return;
             BACKUP_KEYS.forEach(k => {
                 if (typeof obj.data[k] === 'string') LS.setItem(k, obj.data[k]);
             });
@@ -5661,6 +5690,77 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     }
+</script>
+<style>
+#tkChip { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; z-index: 2500; border: 1px solid rgba(92,201,222,0.45); background: rgba(2,14,20,0.82); color: #dff7ff; border-radius: 999px; font: 700 12px/1 -apple-system, 'Inter', sans-serif; padding: 7px 11px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 0 12px rgba(92,201,222,0.18); }
+#tkChip.plus { width: 32px; height: 32px; padding: 0; font-size: 20px; line-height: 30px; text-align: center; }
+#tkSheet { position: fixed; inset: 0; z-index: 9500; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; justify-content: center; }
+#tkSheet .tkn-box { width: 100%; max-width: 520px; background: #06121a; border: 1px solid rgba(92,201,222,0.3); border-radius: 22px 22px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom, 0px)); color: #effbff; font-family: -apple-system, 'Inter', sans-serif; max-height: 86vh; overflow-y: auto; }
+#tkSheet h3 { margin: 0 0 4px; font-size: 1.05rem; }
+#tkSheet .tkn-sub { font-size: .78rem; color: #8fb3bd; margin-bottom: 12px; }
+.tkn-row { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; border: 1px solid rgba(92,201,222,0.2); background: rgba(92,201,222,0.05); margin-bottom: 8px; }
+.tkn-row.act { border-color: #5cc9de; background: rgba(92,201,222,0.16); box-shadow: 0 0 14px rgba(92,201,222,0.25); }
+.tkn-row .nm { flex: 1; font-weight: 700; font-size: .95rem; cursor: pointer; }
+.tkn-row .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #5cc9de; flex: none; }
+.tkn-row.act .dot { background: #5cc9de; }
+.tkn-ib { border: 1px solid rgba(92,201,222,0.3); background: transparent; color: #bfeaf3; border-radius: 9px; padding: 5px 9px; font-size: .85rem; }
+.tkn-ib.del { color: #ff8a8a; border-color: rgba(255,120,120,0.4); }
+.tkn-in { flex: 1; min-width: 0; font-size: 16px; padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(92,201,222,0.4); background: rgba(2,10,16,0.8); color: #effbff; }
+.tkn-add { width: 100%; border: 1px dashed rgba(92,201,222,0.5); background: transparent; color: #5cc9de; border-radius: 14px; padding: 12px; font-weight: 800; font-size: .95rem; }
+.tkn-close { width: 100%; margin-top: 10px; border: none; background: rgba(255,255,255,0.08); color: #effbff; border-radius: 12px; padding: 11px; font-weight: 700; }
+</style>
+<button type="button" id="tkChip" aria-label="Becken wechseln oder hinzufügen"></button>
+<div id="tkSheet"><div class="tkn-box" id="tkBox"></div></div>
+<script>
+(function () {
+    let tanks = tanksLoad() || [], edit = null, adding = false, delAsk = null;
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const chip = document.getElementById('tkChip'), sheet = document.getElementById('tkSheet'), box = document.getElementById('tkBox');
+    function cur() { return tanks.find(t => t.id === TANK_ID) || tanks[0]; }
+    function drawChip() {
+        if (tanks.length > 1) { chip.className = ''; chip.textContent = cur().name + ' ▾'; chip.title = 'Becken wechseln'; }
+        else { chip.className = 'plus'; chip.textContent = '＋'; chip.title = 'Zweites Becken hinzufügen'; }
+    }
+    function open() { tanks = tanksLoad() || tanks; edit = null; adding = false; delAsk = null; render(); sheet.style.display = 'flex'; }
+    function close() { sheet.style.display = 'none'; }
+    function switchTo(id) { if (id === TANK_ID) { close(); return; } try { window.localStorage.setItem(TANK_ACTIVE, id); } catch (e) {} location.reload(); }
+    function wipe(id) { const p = 'TEST_' + id + '_'; try { Object.keys(window.localStorage).filter(k => k.indexOf(p) === 0).forEach(k => window.localStorage.removeItem(k)); } catch (e) {} }
+    function render() {
+        box.innerHTML = `<h3>Becken</h3><div class="tkn-sub">Jedes Becken hat eigene Messungen, Dosierungen, Ziele und Fotos. Nichts wird vermischt.</div>`
+            + tanks.map(t => {
+                if (edit === t.id) return `<div class="tkn-row"><input class="tkn-in" id="tkEd" value="${esc(t.name)}" maxlength="24"><button class="tkn-ib" data-a="save" data-id="${t.id}">OK</button><button class="tkn-ib" data-a="cancel">✕</button></div>`;
+                if (delAsk === t.id) return `<div class="tkn-row"><span class="nm">„${esc(t.name)}“ mit allen Daten löschen?</span><button class="tkn-ib del" data-a="del2" data-id="${t.id}">Löschen</button><button class="tkn-ib" data-a="cancel">Nein</button></div>`;
+                return `<div class="tkn-row${t.id === TANK_ID ? ' act' : ''}"><span class="dot"></span><span class="nm" data-a="go" data-id="${t.id}">${esc(t.name)}</span><button class="tkn-ib" data-a="ren" data-id="${t.id}" aria-label="Umbenennen">✎</button>${tanks.length > 1 ? `<button class="tkn-ib del" data-a="del" data-id="${t.id}" aria-label="Löschen">🗑</button>` : ''}</div>`;
+            }).join('')
+            + (adding ? `<div class="tkn-row"><input class="tkn-in" id="tkNew" placeholder="Name, z. B. Becken 2" maxlength="24"><button class="tkn-ib" data-a="create">Anlegen</button><button class="tkn-ib" data-a="cancel">✕</button></div>` : `<button class="tkn-add" data-a="add">＋ Neues Becken</button>`)
+            + `<button class="tkn-close" data-a="close">Schließen</button>`;
+        const f = document.getElementById('tkEd') || document.getElementById('tkNew'); if (f) { f.focus(); f.select && f.select(); }
+    }
+    box.addEventListener('click', e => {
+        const el = e.target.closest('[data-a]'); if (!el) return;
+        const a = el.dataset.a, id = el.dataset.id;
+        if (a === 'go') switchTo(id);
+        else if (a === 'close') close();
+        else if (a === 'add') { adding = true; edit = null; delAsk = null; render(); }
+        else if (a === 'cancel') { adding = false; edit = null; delAsk = null; render(); }
+        else if (a === 'ren') { edit = id; adding = false; delAsk = null; render(); }
+        else if (a === 'save') { const v = (document.getElementById('tkEd').value || '').trim(); if (v) { const t = tanks.find(x => x.id === id); if (t) t.name = v; tanksSave(tanks); } edit = null; drawChip(); render(); }
+        else if (a === 'create') {
+            const v = (document.getElementById('tkNew').value || '').trim() || ('Becken ' + (tanks.length + 1));
+            const nid = Date.now().toString(36); tanks.push({ id: nid, name: v }); tanksSave(tanks); switchTo(nid);
+        }
+        else if (a === 'del') { delAsk = id; edit = null; adding = false; render(); }
+        else if (a === 'del2') {
+            tanks = tanks.filter(t => t.id !== id); tanksSave(tanks); wipe(id);
+            if (id === TANK_ID) { try { window.localStorage.setItem(TANK_ACTIVE, tanks[0].id); } catch (e) {} location.reload(); return; }
+            delAsk = null; drawChip(); render();
+        }
+    });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = box.querySelector('[data-a="create"],[data-a="save"]'); if (b) b.click(); } });
+    sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
+    chip.addEventListener('click', open);
+    drawChip();
+})();
 </script>
 </body>
 </html>

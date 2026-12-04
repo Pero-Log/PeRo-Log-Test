@@ -5763,8 +5763,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
     }
 </script>
 <style>
-#tkChip { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; z-index: 2500; border: 1px solid rgba(92,201,222,0.45); background: rgba(2,14,20,0.82); color: #dff7ff; border-radius: 999px; font: 700 12px/1 -apple-system, 'Inter', sans-serif; padding: 7px 11px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 0 12px rgba(92,201,222,0.18); }
-#tkChip.plus { width: 32px; height: 32px; padding: 0; font-size: 20px; line-height: 30px; text-align: center; }
+#tkTabs { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; z-index: 2500; display: none; gap: 3px; padding: 3px; border-radius: 999px; border: 1px solid rgba(92,201,222,0.45); background: rgba(2,14,20,0.85); box-shadow: 0 0 12px rgba(92,201,222,0.18); }
+#tkTabs button { min-width: 34px; height: 30px; border: none; border-radius: 999px; background: transparent; color: #bfeaf3; font: 800 14px/1 -apple-system, 'Inter', sans-serif; padding: 0 11px; }
+#tkTabs button.on { background: linear-gradient(135deg, #1fb6d4, #5cc9de); color: #00131a; box-shadow: 0 0 10px rgba(92,201,222,0.5); }
+.tkn-name { margin-left: 10px; vertical-align: middle; border: 1px solid rgba(92,201,222,0.45); background: rgba(92,201,222,0.1); color: #bfeaf3; border-radius: 999px; font: 700 0.78rem/1 -apple-system, 'Inter', sans-serif; padding: 6px 11px; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tkSheet { position: fixed; inset: 0; z-index: 9500; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; justify-content: center; }
 #tkSheet .tkn-box { width: 100%; max-width: 520px; background: #06121a; border: 1px solid rgba(92,201,222,0.3); border-radius: 22px 22px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom, 0px)); color: #effbff; font-family: -apple-system, 'Inter', sans-serif; max-height: 86vh; overflow-y: auto; }
 #tkSheet h3 { margin: 0 0 4px; font-size: 1.05rem; }
@@ -5780,17 +5782,28 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
 .tkn-add { width: 100%; border: 1px dashed rgba(92,201,222,0.5); background: transparent; color: #5cc9de; border-radius: 14px; padding: 12px; font-weight: 800; font-size: .95rem; }
 .tkn-close { width: 100%; margin-top: 10px; border: none; background: rgba(255,255,255,0.08); color: #effbff; border-radius: 12px; padding: 11px; font-weight: 700; }
 </style>
-<button type="button" id="tkChip" aria-label="Becken wechseln oder hinzufügen"></button>
+<div id="tkTabs" role="tablist" aria-label="Becken"></div>
 <div id="tkSheet"><div class="tkn-box" id="tkBox"></div></div>
 <script>
 (function () {
     let tanks = tanksLoad() || [], edit = null, adding = false, delAsk = null;
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const chip = document.getElementById('tkChip'), sheet = document.getElementById('tkSheet'), box = document.getElementById('tkBox');
+    const tabs = document.getElementById('tkTabs'), sheet = document.getElementById('tkSheet'), box = document.getElementById('tkBox');
     function cur() { return tanks.find(t => t.id === TANK_ID) || tanks[0]; }
     function drawChip() {
-        if (tanks.length > 1) { chip.className = ''; chip.textContent = cur().name + ' ▾'; chip.title = 'Becken wechseln'; }
-        else { chip.className = 'plus'; chip.textContent = '＋'; chip.title = 'Zweites Becken hinzufügen'; }
+        /* Reiter 1 | 2 | … oben rechts, nur wenn es mehr als ein Becken gibt */
+        if (tanks.length > 1) {
+            tabs.style.display = 'flex';
+            tabs.innerHTML = tanks.map((t, i) => `<button type="button" role="tab" data-id="${t.id}" class="${t.id === TANK_ID ? 'on' : ''}" title="${esc(t.name)}" aria-label="${esc(t.name)}" aria-selected="${t.id === TANK_ID}">${i + 1}</button>`).join('');
+        } else { tabs.style.display = 'none'; tabs.innerHTML = ''; }
+        /* Beckenname neben „Beckenstatus“ */
+        document.querySelectorAll('.panel-title').forEach(el => {
+            if (el.dataset.tkDone || el.textContent.trim().indexOf('Beckenstatus') !== 0) return;
+            el.dataset.tkDone = '1';
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'tkn-name'; b.id = 'tkName'; b.title = 'Becken umbenennen oder hinzufügen';
+            b.addEventListener('click', open); el.appendChild(b);
+        });
+        const nm = document.getElementById('tkName'); if (nm) nm.textContent = cur().name + ' ✎';
     }
     function open() { tanks = tanksLoad() || tanks; edit = null; adding = false; delAsk = null; render(); sheet.style.display = 'flex'; }
     function close() { sheet.style.display = 'none'; }
@@ -5803,7 +5816,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (delAsk === t.id) return `<div class="tkn-row"><span class="nm">„${esc(t.name)}“ mit allen Daten löschen?</span><button class="tkn-ib del" data-a="del2" data-id="${t.id}">Löschen</button><button class="tkn-ib" data-a="cancel">Nein</button></div>`;
                 return `<div class="tkn-row${t.id === TANK_ID ? ' act' : ''}"><span class="dot"></span><span class="nm" data-a="go" data-id="${t.id}">${esc(t.name)}</span><button class="tkn-ib" data-a="ren" data-id="${t.id}" aria-label="Umbenennen">✎</button>${tanks.length > 1 ? `<button class="tkn-ib del" data-a="del" data-id="${t.id}" aria-label="Löschen">🗑</button>` : ''}</div>`;
             }).join('')
-            + (adding ? `<div class="tkn-row"><input class="tkn-in" id="tkNew" placeholder="Name, z. B. Becken 2" maxlength="24"><button class="tkn-ib" data-a="create">Anlegen</button><button class="tkn-ib" data-a="cancel">✕</button></div>` : `<button class="tkn-add" data-a="add">＋ Neues Becken</button>`)
+            + (adding ? `<div class="tkn-row"><input class="tkn-in" id="tkNew" placeholder="Name, z. B. Becken 2" maxlength="24"><button class="tkn-ib" data-a="create">Anlegen</button><button class="tkn-ib" data-a="cancel">✕</button></div>` : `<button class="tkn-add" data-a="add">${tanks.length > 1 ? '＋ Neues Becken' : '＋ Zweites Becken hinzufügen'}</button>`)
             + `<button class="tkn-close" data-a="close">Schließen</button>`;
         const f = document.getElementById('tkEd') || document.getElementById('tkNew'); if (f) { f.focus(); f.select && f.select(); }
     }
@@ -5829,7 +5842,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
     });
     box.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = box.querySelector('[data-a="create"],[data-a="save"]'); if (b) b.click(); } });
     sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
-    chip.addEventListener('click', open);
+    tabs.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) switchTo(b.dataset.id); });
     drawChip();
 })();
 </script>

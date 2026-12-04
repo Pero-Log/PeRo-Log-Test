@@ -1162,7 +1162,8 @@
         .cc-box { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
         .cc-h { display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #effbff; font-size: 1.05rem; }
         .cc-x { border: 1px solid rgba(92,201,222,0.35); background: transparent; color: #bfeaf3; border-radius: 10px; font-size: 1.1rem; padding: 4px 10px; }
-        .cc-cv { width: 100%; border-radius: 14px; border: 1px solid rgba(92,201,222,0.3); touch-action: none; background: #000; display: none; }
+        .cc-wrap { display: block; width: fit-content; max-width: 100%; margin: 0 auto; position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .cc-cv { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; max-height: 56vh; max-width: 100%; width: auto; height: auto; margin: 0 auto; border-radius: 14px; border: 1px solid rgba(92,201,222,0.3); touch-action: none; background: #000; display: none; }
         .cc-hint { font-size: 0.82rem; color: #bfeaf3; line-height: 1.35; }
         .cc-modes, .cc-act { display: flex; gap: 6px; flex-wrap: wrap; }
         .cc-b { flex: 1 1 auto; border: 1px solid rgba(92,201,222,0.35); background: rgba(92,201,222,0.08); color: #effbff; border-radius: 11px; padding: 9px 10px; font-size: 0.85rem; font-weight: 700; }
@@ -2250,7 +2251,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 
                 <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto aufnehmen / auswählen</button>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
-                <div class="cc-wrap" style="position:relative"><canvas id="ccCv" class="cc-cv"></canvas><div id="ccPop" class="cc-pop" style="display:none"></div><div id="ccLoupe" class="cc-loupe" style="display:none"><canvas width="132" height="132"></canvas><i></i></div></div>
+                <div class="cc-wrap"><canvas id="ccCv" class="cc-cv"></canvas><div id="ccPop" class="cc-pop" style="display:none"></div><div id="ccLoupe" class="cc-loupe" style="display:none"><canvas width="132" height="132"></canvas><i></i></div></div>
                 <div class="cc-modes" id="ccModes"></div>
                 <div class="cc-hint" id="ccHint"></div>
                 <div id="ccRefs"></div>
@@ -2387,6 +2388,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 lp.style.left = left + 'px'; lp.style.top = (up ? p.ry - 170 : p.ry + 50) + 'px'; lp.style.display = 'block';
             };
             const hide = () => { const lp = document.getElementById('ccLoupe'); if (lp) lp.style.display = 'none'; };
+            ['touchstart', 'touchmove'].forEach(n => cv.addEventListener(n, e => e.preventDefault(), { passive: false }));
+            cv.addEventListener('contextmenu', e => e.preventDefault());
             cv.addEventListener('pointerdown', e => {
                 if (!cc || !cc.src) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
                 const p = xy(e); st = { id: e.pointerId, drag: find(p.x, p.y), moved: false };
@@ -2407,6 +2410,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     if (s0.drag.k === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok')) cc.auto = 'tapped';
                     ccDraw(); ccRender();
                 } else ccTap({ currentTarget: cv, clientX: e.clientX, clientY: e.clientY });
+                if (cc.pointMode && cc.sample) setTimeout(() => { const r = document.getElementById('ccRes'); if (r && r.style.display !== 'none') r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 150);
             };
             cv.addEventListener('pointerup', e => end(e, false));
             cv.addEventListener('pointercancel', e => end(e, true));

@@ -2283,13 +2283,18 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             o.innerHTML = `<video id="ccVid" autoplay playsinline muted></video>
                 <svg id="ccLiveSvg" class="cc-live" xmlns="http://www.w3.org/2000/svg"><polygon id="ccLivePoly" points="" fill="rgba(45,255,179,0.10)" stroke="#2dffb3" stroke-width="3" style="display:none"/><circle id="ccLiveRing" r="30" fill="none" stroke="#2dffb3" stroke-width="3" stroke-dasharray="7 6" style="display:none"/><text id="ccLiveTxt" fill="#2dffb3" font-size="13" font-weight="700" text-anchor="middle" style="display:none">Küvette</text></svg>
                 <div class="cc-cam-top" id="ccCamTop">Ganze Karte ins Bild halten, von oben. Die App erkennt sie selbst.</div>
-                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><span style="width:96px"></span></div>`;
+                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><button type="button" class="cc-cam-b" id="ccTorch" style="display:none;width:96px" onclick="ccTorchToggle()">💡 Licht</button></div>`;
             document.body.appendChild(o);
             try {
                 ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
             } catch (e) { ccCamClose(); if (hint) hint.textContent = 'Kamera-Zugriff nicht erlaubt oder nicht möglich. Erlaube die Kamera für diese Seite oder nutze „Foto auswählen / aufnehmen“.'; return; }
             const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) {}
-            ccLive = { timer: null, ok: false, last: null }; ccLiveStep();
+            try { const tr = ccStream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap && cap.torch) document.getElementById('ccTorch').style.display = ''; } catch (e) {}
+            ccLive = { timer: null, ok: false, last: null, dark: false, torch: false }; ccLiveStep();
+        }
+        async function ccTorchToggle() {
+            try { const tr = ccStream.getVideoTracks()[0]; ccLive.torch = !ccLive.torch; await tr.applyConstraints({ advanced: [{ torch: ccLive.torch }] }); } catch (e) { ccLive.torch = false; }
+            const b = document.getElementById('ccTorch'); if (b) b.style.background = ccLive.torch ? 'rgba(255,230,120,0.35)' : '';
         }
         function ccLiveStep() {
             if (!ccLive) return;
@@ -2299,6 +2304,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 try {
                     const lw = 400, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;
                     lt.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, lw, lh);
+                    { const dd = lt.getContext('2d').getImageData(0, 0, lw, lh).data; let mx = 0, hs = new Array(256).fill(0); for (let i = 0; i < dd.length; i += 16) { const m = Math.max(dd[i], dd[i + 1], dd[i + 2]); hs[m]++; } let ac = 0, tot = dd.length / 16; for (let q = 255; q >= 0; q--) { ac += hs[q]; if (ac >= tot * 0.05) { mx = q; break; } } ccLive.dark = mx < 110; }
                     const keep = { src: cc.src, w: cc.w, h: cc.h, data: cc.data };
                     cc.src = lt; cc.w = lw; cc.h = lh; cc.data = null;
                     let q = null; try { q = ccAutoQuad(lt, 400); } catch (e) { q = null; }
@@ -2333,11 +2339,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     rg.setAttribute('cx', ring.x); rg.setAttribute('cy', ring.y); rg.setAttribute('r', ring.r); rg.style.display = '';
                     tx.setAttribute('x', ring.x); tx.setAttribute('y', ring.y + 5); tx.style.display = '';
                     top.innerHTML = '✓ Karte erkannt. Stelle die <b>Mitte der Küvette in den Kreis</b> (oben im weißen Streifen), Farbfelder sichtbar lassen, dann aufnehmen.';
-                    sh.style.borderColor = '#2dffb3';
+                    sh.style.borderColor = '#2dffb3'; if (ccLive.dark) top.innerHTML += '<br><span style="color:#ffd166">⚠ Zu dunkel – mehr Licht machen (Lampe an, nicht abschatten).</span>';
                 } else {
                     pl.style.display = 'none'; rg.style.display = 'none'; tx.style.display = 'none';
                     top.innerHTML = 'Karte noch nicht erkannt: <b>ganze Karte</b> von oben ins Bild halten (schwarze Balken sichtbar, kein starker Schatten).';
-                    sh.style.borderColor = '#fff';
+                    sh.style.borderColor = '#fff'; if (ccLive.dark) top.innerHTML += '<br><span style="color:#ffd166">⚠ Zu dunkel – mehr Licht machen.</span>';
                 }
             }
             ccLive.timer = setTimeout(ccLiveStep, 300);

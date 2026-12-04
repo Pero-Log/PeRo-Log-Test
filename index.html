@@ -2312,13 +2312,17 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                         if (good && map) {
                             const r = o.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2, f = vw / lw;
                             const S = p => ({ x: p.x * f * s + ox, y: p.y * f * s + oy });
-                            poly = c4.map(S); const rc = S(cupPt || map(0.5, 0.155)), wd = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y); ring = { x: rc.x, y: rc.y, r: wd * 0.12 };
+                            poly = c4.map(S); const rc = S(map(0.5, 0.155)), wd = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y); ring = { x: rc.x, y: rc.y, r: wd * 0.12 };
                             ok = true;
                         }
                     }
                 } catch (e) { ok = false; }
             }
-            if (ok) { const lp = ccLive.last; if (lp) { poly = poly.map((p, i) => ({ x: lp.poly[i].x * 0.4 + p.x * 0.6, y: lp.poly[i].y * 0.4 + p.y * 0.6 })); ring = { x: lp.ring.x * 0.4 + ring.x * 0.6, y: lp.ring.y * 0.4 + ring.y * 0.6, r: lp.ring.r * 0.4 + ring.r * 0.6 }; } ccLive.last = { poly, ring, t: Date.now() }; }
+            if (ok) { const lp = ccLive.last;
+                if (lp) { const dm = Math.max(...poly.map((p, i) => Math.hypot(p.x - lp.poly[i].x, p.y - lp.poly[i].y)));
+                    if (dm < 14) { poly = lp.poly; ring = lp.ring; }
+                    else { poly = poly.map((p, i) => ({ x: lp.poly[i].x * 0.7 + p.x * 0.3, y: lp.poly[i].y * 0.7 + p.y * 0.3 })); ring = { x: lp.ring.x * 0.7 + ring.x * 0.3, y: lp.ring.y * 0.7 + ring.y * 0.3, r: lp.ring.r * 0.7 + ring.r * 0.3 }; } }
+                ccLive.last = { poly, ring, t: Date.now() }; }
             else if (ccLive.last && Date.now() - ccLive.last.t < 12000) { poly = ccLive.last.poly; ring = ccLive.last.ring; ok = true; }
             ccLive.ok = ok;
             const pl = document.getElementById('ccLivePoly'), rg = document.getElementById('ccLiveRing'), tx = document.getElementById('ccLiveTxt'), top = document.getElementById('ccCamTop'), sh = document.getElementById('ccShot'), sv = document.getElementById('ccLiveSvg');

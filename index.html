@@ -2024,15 +2024,25 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             return g;
         }
         /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
-        function ccAutoQuad() { return ccQuadFromCanvas(cc.src, 480); }
-        function ccQuadFromCanvas(srcCv, maxW) {
+        function ccAutoQuad(srcCv, maxW) {
+            srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
+            for (const T of [null, 'paper', 46, 60]) {
+                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
+                if (!q) continue;
+                const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
+                if (!best || cost < best.cost) best = { q, cost };
+                if (cost < 9) break;
+            }
+            return best ? best.q : null;
+        }
+        function ccQuadFromCanvas(srcCv, maxW, Tover) {
             const sc = Math.min(1, maxW / srcCv.width), w = Math.round(srcCv.width * sc), h = Math.round(srcCv.height * sc), n = w * h;
             const t = document.createElement('canvas'); t.width = w; t.height = h;
             const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(srcCv, 0, 0, w, h);
             const d = g.getImageData(0, 0, w, h).data, mxv = new Uint8Array(n), mnv = new Uint8Array(n), hist = new Array(256).fill(0);
             for (let i = 0; i < n; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; const mx = Math.max(r, gg, b); mxv[i] = mx; mnv[i] = Math.min(r, gg, b); hist[mx]++; }
             let acc = 0, p12 = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.12) { p12 = v; break; } }
-            const T = Math.max(40, Math.min(90, p12 + 12));
+            const T = Tover || Math.max(40, Math.min(90, p12 + 12));
             let mask = new Uint8Array(n);
             /* schwarz = dunkel UND fast farblos (Schatten auf Holz ist braun und fällt heraus) */
             for (let i = 0; i < n; i++) mask[i] = (mxv[i] < T && (mxv[i] - mnv[i]) < 0.2 * mxv[i] + 8) ? 1 : 0;
@@ -2060,6 +2070,42 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             }
             if (!best) return null;
             return best.c.map(p => ({ x: p[1] / sc, y: p[2] / sc }));
+        }
+
+        /* Alternative: helles Papier finden und die schwarzen Randbalken dazunehmen (hilft bei dunklem Untergrund) */
+        function ccPaperQuad(srcCv, maxW) {
+            const sc = Math.min(1, maxW / srcCv.width), w = Math.round(srcCv.width * sc), h = Math.round(srcCv.height * sc), n = w * h;
+            const t = document.createElement('canvas'); t.width = w; t.height = h;
+            const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(srcCv, 0, 0, w, h);
+            const d = g.getImageData(0, 0, w, h).data, mx = new Uint8Array(n), hist = new Array(256).fill(0);
+            for (let i = 0; i < n; i++) { mx[i] = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); hist[mx[i]]++; }
+            let acc = 0, p95 = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.95) { p95 = v; break; } }
+            const T = Math.max(135, p95 * 0.76);
+            const morph = (m, grow, r) => { const o = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = grow ? 0 : 1; for (let dy = -r; dy <= r && (grow ? !v : v); dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy, q = (xx >= 0 && yy >= 0 && xx < w && yy < h) ? m[yy * w + xx] : (grow ? 0 : 1); if (grow) { if (q) { v = 1; break; } } else if (!q) { v = 0; break; } } o[y * w + x] = v; } return o; };
+            let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = mx[i] > T ? 1 : 0;
+            m = morph(morph(morph(morph(m, true, 2), false, 2), false, 2), true, 2);
+            const lab = new Int32Array(n), stack = new Int32Array(n), comps = []; let best = null, cur = 0;
+            for (let s0 = 0; s0 < n; s0++) {
+                if (!m[s0] || lab[s0]) continue;
+                cur++; let sp = 0; stack[sp++] = s0; lab[s0] = cur; const mem = [];
+                while (sp) { const i = stack[--sp], x = i % w, y = (i / w) | 0; mem.push(i);
+                    if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = cur; stack[sp++] = i - 1; }
+                    if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = cur; stack[sp++] = i + 1; }
+                    if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = cur; stack[sp++] = i - w; }
+                    if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = cur; stack[sp++] = i + w; } }
+                comps.push(mem); if (!best || mem.length > best.length) best = mem;
+            }
+            if (!best || best.length < n * 0.04) return null;
+            const bb = a => { let x0 = w, x1 = 0, y0 = h, y1 = 0; a.forEach(i => { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }); return [x0, y0, x1, y1]; };
+            const B = bb(best), mxw = (B[2] - B[0]) * 0.35, mxh = (B[2] - B[0]) * 0.55, paper = new Uint8Array(n); let minx = w, maxx = 0;
+            comps.forEach(cm => { if (cm !== best) { if (cm.length < n * 0.03) return; const c = bb(cm), cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2; if (cx < B[0] - mxw || cx > B[2] + mxw || cy < B[1] - mxh || cy > B[3] + mxh) return; } cm.forEach(i => { paper[i] = 1; const x = i % w; if (x < minx) minx = x; if (x > maxx) maxx = x; }); });
+            const bwid = maxx - minx + 1, rr = Math.max(2, Math.round(bwid * 0.045));
+            const near = morph(paper, true, rr), dark = new Uint8Array(n);
+            for (let i = 0; i < n; i++) dark[i] = (near[i] && !paper[i] && mx[i] < T * 0.62) ? 1 : 0;
+            let a1 = [1e9, 0, 0], a2 = [-1e9, 0, 0], b1 = [1e9, 0, 0], b2 = [-1e9, 0, 0];
+            for (let i = 0; i < n; i++) { if (!paper[i] && !dark[i]) continue; const x = i % w, y = (i / w) | 0, sm = x + y, df = x - y;
+                if (sm < a1[0]) a1 = [sm, x, y]; if (sm > a2[0]) a2 = [sm, x, y]; if (df < b1[0]) b1 = [df, x, y]; if (df > b2[0]) b2 = [df, x, y]; }
+            return [a1, b2, a2, b1].map(p => ({ x: p[1] / sc, y: p[2] / sc }));
         }
         function ccRotate(c, r) { return c.slice(r).concat(c.slice(0, r)); }
         /* Passung einer Kartenfläche zur hinterlegten Karte (mittlere Farbabweichung der 8 Felder, auf Papierweiß normiert) */
@@ -2196,7 +2242,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
             } catch (e) { ccCamClose(); if (hint) hint.textContent = 'Kamera-Zugriff nicht erlaubt oder nicht möglich. Erlaube die Kamera für diese Seite oder nutze „Foto auswählen / aufnehmen“.'; return; }
             const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) {}
-            ccLive = { timer: null, ok: false }; ccLiveStep();
+            ccLive = { timer: null, ok: false, last: null }; ccLiveStep();
         }
         function ccLiveStep() {
             if (!ccLive) return;
@@ -2204,15 +2250,16 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let ok = false, poly = null, ring = null;
             if (v.videoWidth && cc && cc.card) {
                 try {
-                    const lw = 320, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;
+                    const lw = 400, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;
                     lt.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, lw, lh);
-                    const q = ccQuadFromCanvas(lt, 320);
-                    if (q) {
-                        const keep = { src: cc.src, w: cc.w, h: cc.h, data: cc.data };
-                        cc.src = lt; cc.w = lw; cc.h = lh; cc.data = null;
+                    const keep = { src: cc.src, w: cc.w, h: cc.h, data: cc.data };
+                    cc.src = lt; cc.w = lw; cc.h = lh; cc.data = null;
+                    let q = null; try { q = ccAutoQuad(lt, 400); } catch (e) { q = null; }
+                    if (!q) { cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data; }
+                    else {
                         const pick = ccPickRot(q), rep = pick ? ccRepair(pick.c) : null;
                         let good = false, c4 = null, map = null;
-                        if (rep && rep.cost < 18) { c4 = rep.c; const sd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), asp = (sd(c4[0], c4[1]) + sd(c4[3], c4[2])) / (sd(c4[0], c4[3]) + sd(c4[1], c4[2])); good = asp > 0.9 && asp < 1.35; map = good ? ccHomography(c4) : null; }
+                        if (rep && rep.cost < 22) { c4 = rep.c; const sd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), asp = (sd(c4[0], c4[1]) + sd(c4[3], c4[2])) / (sd(c4[0], c4[3]) + sd(c4[1], c4[2])); good = asp > 0.9 && asp < 1.35; map = good ? ccHomography(c4) : null; }
                         cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data;
                         if (good && map) {
                             const r = o.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2, f = vw / lw;
@@ -2223,6 +2270,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     }
                 } catch (e) { ok = false; }
             }
+            if (ok) { const lp = ccLive.last; if (lp) { poly = poly.map((p, i) => ({ x: lp.poly[i].x * 0.4 + p.x * 0.6, y: lp.poly[i].y * 0.4 + p.y * 0.6 })); ring = { x: lp.ring.x * 0.4 + ring.x * 0.6, y: lp.ring.y * 0.4 + ring.y * 0.6, r: lp.ring.r * 0.4 + ring.r * 0.6 }; } ccLive.last = { poly, ring, t: Date.now() }; }
+            else if (ccLive.last && Date.now() - ccLive.last.t < 12000) { poly = ccLive.last.poly; ring = ccLive.last.ring; ok = true; }
             ccLive.ok = ok;
             const pl = document.getElementById('ccLivePoly'), rg = document.getElementById('ccLiveRing'), tx = document.getElementById('ccLiveTxt'), top = document.getElementById('ccCamTop'), sh = document.getElementById('ccShot'), sv = document.getElementById('ccLiveSvg');
             if (pl && rg && tx) {
@@ -2239,7 +2288,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     sh.style.borderColor = '#fff';
                 }
             }
-            ccLive.timer = setTimeout(ccLiveStep, 450);
+            ccLive.timer = setTimeout(ccLiveStep, 300);
         }
         function ccCamShot() {
             const v = document.getElementById('ccVid'); if (!v || !v.videoWidth) return;

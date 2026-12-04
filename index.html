@@ -2026,8 +2026,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
         function ccAutoQuad(srcCv, maxW) {
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
-            for (const T of [null, 'paper', 'rect', 46, 60]) {
-                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : (T === 'rect') ? ccPaperQuad(srcCv, maxW, 'rect') : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
+            for (const T of [null, 'paper', 'rect', 'rectn', 'papern', 46, 60]) {
+                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : (T === 'papern') ? ccPaperQuad(srcCv, maxW, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, maxW, T) : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
                 if (!q) continue;
                 const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
                 if (!best || cost < best.cost) best = { q, cost };
@@ -2082,7 +2082,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let acc = 0, p95 = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.95) { p95 = v; break; } }
             const T = Math.max(135, p95 * 0.76);
             const morph = (m, grow, r) => { const o = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = grow ? 0 : 1; for (let dy = -r; dy <= r && (grow ? !v : v); dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy, q = (xx >= 0 && yy >= 0 && xx < w && yy < h) ? m[yy * w + xx] : (grow ? 0 : 1); if (grow) { if (q) { v = 1; break; } } else if (!q) { v = 0; break; } } o[y * w + x] = v; } return o; };
-            let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = mx[i] > T ? 1 : 0;
+            let m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = (mx[i] > T && (!(mode === 'rectn' || mode === 'papern') || (mx[i] - mn[i]) < 0.40 * mx[i])) ? 1 : 0;
             m = morph(morph(morph(morph(m, true, 2), false, 2), false, 2), true, 2);
             const lab = new Int32Array(n), stack = new Int32Array(n), comps = []; let best = null, cur = 0;
             for (let s0 = 0; s0 < n; s0++) {
@@ -2102,7 +2102,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const bwid = maxx - minx + 1, rr = Math.max(2, Math.round(bwid * 0.045));
             const near = morph(paper, true, Math.max(2, Math.round(rr * 0.8))), dark = new Uint8Array(n);
             for (let i = 0; i < n; i++) dark[i] = (near[i] && !paper[i] && mx[i] < T * 0.62 && (mx[i] - mn[i]) < 0.12 * mx[i] + 4) ? 1 : 0;
-            if (mode === 'rect') return ccFitRect(paper, w, h, sc, srcCv);
+            if (mode === 'rect' || mode === 'rectn') return ccFitRect(paper, w, h, sc, srcCv);
             let a1 = [1e9, 0, 0], a2 = [-1e9, 0, 0], b1 = [1e9, 0, 0], b2 = [-1e9, 0, 0];
             for (let i = 0; i < n; i++) { if (!paper[i] && !dark[i]) continue; const x = i % w, y = (i / w) | 0, sm = x + y, df = x - y;
                 if (sm < a1[0]) a1 = [sm, x, y]; if (sm > a2[0]) a2 = [sm, x, y]; if (df < b1[0]) b1 = [df, x, y]; if (df > b2[0]) b2 = [df, x, y]; }
@@ -2227,7 +2227,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let smp = cc.guide ? null : ccFindSample(cc.corners);
             if (!(smp && smp.chroma >= 8 && smp.n >= 10)) { smp = null; try { smp = ccFindCup(cc.corners); } catch (e) { smp = null; } }
             if (!smp) smp = ccDefaultSample(cc.corners);
-            cc.sample = { x: smp.x, y: smp.y, rgb: smp.rgb }; cc.sampleRing = !!smp.ring; cc.sampleCup = !!smp.cup;
+            cc.sample = null; cc.sampleRing = false; cc.sampleCup = false; /* Probe immer selbst antippen, erst dann kommt das Ergebnis */
             cc.auto = (cc.auto === 'guide' ? 'guideok' : 'ok'); cc.mode = 'sample';
         }
         function openColor(k) {
@@ -2261,8 +2261,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.data = null;
             cc.guide = guide ? guide.map(p => ({ x: p.x * sc, y: p.y * sc })) : null;
             const cv = document.getElementById('ccCv'); cv.width = cc.w; cv.height = cc.h; cv.style.display = 'block';
-            cc.sample = null; cc.white = null; cc.refs = []; cc.corners = []; cc.auto = ''; cc.mode = ccUsesCard() ? 'corners' : 'sample';
-            if (ccUsesCard()) ccAutoRun();
+            cc.sample = null; cc.white = null; cc.refs = []; cc.corners = []; cc.pointMode = false; cc.ptTaps = []; cc.auto = ''; cc.mode = ccUsesCard() ? 'corners' : 'sample';
+            if (ccUsesCard()) ccPointStart();
             ccDraw(); ccRender();
         }
         function ccLoad(inp) {
@@ -2282,15 +2282,14 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const o = document.createElement('div'); o.id = 'ccCam'; o.className = 'cc-cam';
             o.innerHTML = `<video id="ccVid" autoplay playsinline muted></video>
                 <svg id="ccLiveSvg" class="cc-live" xmlns="http://www.w3.org/2000/svg"><polygon id="ccLivePoly" points="" fill="rgba(45,255,179,0.10)" stroke="#2dffb3" stroke-width="3" style="display:none"/><circle id="ccLiveRing" r="30" fill="none" stroke="#2dffb3" stroke-width="3" stroke-dasharray="7 6" style="display:none"/><text id="ccLiveTxt" fill="#2dffb3" font-size="13" font-weight="700" text-anchor="middle" style="display:none">Küvette</text></svg>
-                <div class="cc-cam-top" id="ccCamTop">Ganze Karte ins Bild halten, von oben. Die App erkennt sie selbst.</div>
-                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><button type="button" class="cc-cam-b" id="ccTorch" style="display:none;width:96px" onclick="ccTorchToggle()">💡 Licht</button></div>`;
+                <div class="cc-cam-top" id="ccCamTop">Auf gutes, gleichmäßiges Licht achten (keine Schatten, kein Blitz). Ganze Karte von oben ins Bild halten.</div>
+                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><span style="width:96px"></span></div>`;
             document.body.appendChild(o);
             try {
                 ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
             } catch (e) { ccCamClose(); if (hint) hint.textContent = 'Kamera-Zugriff nicht erlaubt oder nicht möglich. Erlaube die Kamera für diese Seite oder nutze „Foto auswählen / aufnehmen“.'; return; }
             const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) {}
-            try { const tr = ccStream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap && cap.torch) document.getElementById('ccTorch').style.display = ''; } catch (e) {}
-            ccLive = { timer: null, ok: false, last: null, dark: false, torch: false }; ccLiveStep();
+                        ccLive = { timer: null, ok: false, last: null, dark: false, torch: false }; ccLiveStep();
         }
         async function ccTorchToggle() {
             try { const tr = ccStream.getVideoTracks()[0]; ccLive.torch = !ccLive.torch; await tr.applyConstraints({ advanced: [{ torch: ccLive.torch }] }); } catch (e) { ccLive.torch = false; }
@@ -2338,12 +2337,12 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     pl.setAttribute('points', poly.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')); pl.style.display = '';
                     rg.setAttribute('cx', ring.x); rg.setAttribute('cy', ring.y); rg.setAttribute('r', ring.r); rg.style.display = '';
                     tx.setAttribute('x', ring.x); tx.setAttribute('y', ring.y + 5); tx.style.display = '';
-                    top.innerHTML = '✓ Karte erkannt. Stelle die <b>Mitte der Küvette in den Kreis</b> (oben im weißen Streifen), Farbfelder sichtbar lassen, dann aufnehmen.';
-                    sh.style.borderColor = '#2dffb3'; if (ccLive.dark) top.innerHTML += '<br><span style="color:#ffd166">⚠ Zu dunkel – mehr Licht machen (Lampe an, nicht abschatten).</span>';
+                    top.innerHTML = '✓ Karte im Bild. Küvette oben in den Kreis stellen, Farbfelder sichtbar lassen, dann aufnehmen. Die Punkte tippst du danach.';
+                    sh.style.borderColor = '#2dffb3';
                 } else {
                     pl.style.display = 'none'; rg.style.display = 'none'; tx.style.display = 'none';
                     top.innerHTML = 'Karte noch nicht erkannt: <b>ganze Karte</b> von oben ins Bild halten (schwarze Balken sichtbar, kein starker Schatten).';
-                    sh.style.borderColor = '#fff'; if (ccLive.dark) top.innerHTML += '<br><span style="color:#ffd166">⚠ Zu dunkel – mehr Licht machen.</span>';
+                    sh.style.borderColor = '#fff';
                 }
             }
             ccLive.timer = setTimeout(ccLiveStep, 300);
@@ -2353,6 +2352,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
             ccCamClose(); ccSetImage(cv, null);
         }
+        /* Alle Punkte selbst antippen: 8 Farbfelder, Weißabgleich, Küvette – ganz ohne Ecken */
+        function ccPtList() { const l = []; ['high', 'low'].forEach(row => cc.card[row].forEach((r, idx) => l.push({ row, idx, v: r.v }))); return l; }
+        function ccPointStart() { cc.pointMode = true; cc.ptTaps = []; cc.white = null; cc.sample = null; cc.corners = []; cc.auto = 'points'; cc.mode = 'points'; ccDraw(); ccRender(); }
+        function ccTapPts() { return cc.ptTaps.length === 8 ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }
         function ccTap(e) {
             if (!cc || !cc.src) return;
             const cv = e.currentTarget, r = cv.getBoundingClientRect();
@@ -2364,6 +2367,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 ccDraw(); ccRender(); return;
             }
             const rgb = ccAvg(x, y);
+            if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) cc.ptTaps.push({ x, y, rgb, v: st.v, row: st.row, idx: st.idx }); if (cc.ptTaps.length >= 8) cc.mode = 'white'; ccDraw(); ccRender(); return; }
             if (cc.mode === 'sample') { cc.sample = { x, y, rgb }; cc.auto = (cc.auto === 'ok' || cc.auto === 'guideok') ? 'tapped' : cc.auto; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
             else if (cc.mode === 'white') { cc.white = rgb; cc.mode = 'sample'; }
             else { cc.refs.push({ x, y, rgb, v: '' }); }
@@ -2380,12 +2384,15 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 g.lineWidth = 2; g.strokeStyle = col; g.beginPath(); g.arc(p.x, p.y, rr, 0, 7); g.stroke();
                 if (txt) { g.font = 'bold ' + Math.round(R * 1.1) + 'px sans-serif'; g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeText(txt, p.x + rr + 3, p.y + R * 0.4); g.fillText(txt, p.x + rr + 3, p.y + R * 0.4); }
             };
-            if (ccUsesCard() && cc.corners.length) {
+            const hideGeom = false;
+            if (ccUsesCard() && cc.corners.length && !hideGeom) {
                 if (cc.corners.length === 4) { g.lineWidth = 2; g.strokeStyle = '#ff4fd8'; g.beginPath(); cc.corners.forEach((c, i) => i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)); g.closePath(); g.stroke(); }
                 cc.corners.forEach((c, i) => mark(c, cc.auto && cc.auto !== 'noquad' ? '' : String(i + 1), '#ff4fd8', R * 0.5));
                 const pts = cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null;
                 if (pts) pts.forEach(q => mark(q, String(q.v).replace('.', ','), '#5cc9de', Math.max(4, R * 0.35)));
             }
+            (cc.ptTaps || []).forEach(t => mark(t, String(t.v).replace('.', ','), '#5cc9de', Math.max(4, R * 0.4)));
+            if (cc.pointMode && cc.white) { /* Weiß wird nur als Wert gespeichert */ }
             cc.refs.forEach((p, i) => mark(p, String(i + 1), '#ffd23f'));
             if (cc.sample) mark(cc.sample, 'P', '#2dffb3');
         }
@@ -2394,22 +2401,26 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccRedo() { cc.corners = []; cc.mode = 'corners'; cc.auto = 'manual'; ccDraw(); ccRender(); }
         function ccActHtml() {
             const stored = ccCards()[cc.k], n = cc.refs.filter(r => ccVal(r) !== null).length;
-            if (ccUsesCard()) return (cc.src ? `<button type="button" class="cc-b" onclick="ccAutoAgain()">Automatisch neu erkennen</button>` : '') + `<button type="button" class="cc-b" onclick="ccManual(true)">Felder selbst antippen</button>`;
+            if (ccUsesCard()) return (cc.src ? `<button type="button" class="cc-b" onclick="ccAutoAgain()">Ecken automatisch versuchen (statt Punkte)</button>` : '') + `<button type="button" class="cc-b" onclick="ccPointStart()">Punkte neu antippen</button><button type="button" class="cc-b" onclick="ccManual(true)">Eigene Karte antippen</button>`;
             return (cc.card ? `<button type="button" class="cc-b" onclick="ccManual(false)">Hinterlegte Karte nutzen</button>` : '')
                 + (stored ? `<button type="button" class="cc-b" onclick="ccUseStored(${cc.useStored ? 'false' : 'true'})">${cc.useStored ? 'Felder selbst antippen' : 'Gespeicherte Karte nutzen'}</button>` : '')
                 + (!cc.useStored && n >= 2 ? `<button type="button" class="cc-b" onclick="ccSaveCard()">Karte merken</button>` : '')
                 + (stored ? `<button type="button" class="cc-b" onclick="ccDelCard()">Gespeicherte löschen</button>` : '');
         }
-        function ccAutoAgain() { cc.sample = null; cc.corners = []; ccAutoRun(); ccDraw(); ccRender(); }
+        function ccAutoAgain() { cc.pointMode = false; cc.ptTaps = []; cc.white = null; cc.sample = null; cc.corners = []; ccAutoRun(); ccDraw(); ccRender(); }
         function ccRender() {
             if (!cc) return;
             const has = !!cc.src, stored = ccCards()[cc.k], useCard = ccUsesCard();
             const m = document.getElementById('ccModes'), hint = document.getElementById('ccHint'), refs = document.getElementById('ccRefs'), act = document.getElementById('ccAct');
-            m.innerHTML = has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccRedo()">Ecken setzen (${cc.corners.length}/4)</button>` : '')
+            m.innerHTML = (has && cc.pointMode) ? `<button type="button" class="cc-b${cc.mode === 'points' ? ' on' : ''}" onclick="ccPointStart()">Neu (${Math.min(cc.ptTaps.length, 8)}/8)</button><button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button><button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">Küvette</button>` : has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccRedo()">Ecken setzen (${cc.corners.length}/4)</button>` : '')
                 + `<button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">${useCard ? 'Probe antippen' : '① Probe'}</button>`
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'ref' ? ' on' : ''}" onclick="ccMode('ref')" ${cc.useStored ? 'disabled' : ''}>② Kartenfeld</button>`)
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`)) : '';
-            if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>mittig oben</b> in den weißen Streifen stellen, nicht an Rand oder Balken.<br>• <b>Ganze Karte</b> im Bild, von oben, Tageslicht, kein Schatten auf den Balken.<br>• Den Rest erkennt die App selbst.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
+            if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach tippst du Schritt für Schritt: 8 Farbfelder, Weißabgleich, Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
+            else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${st.row === 'high' ? 'Reihe mit den kräftigeren Blautönen' : 'Reihe mit den helleren Feldern'}). Schritt ${cc.ptTaps.length + 1} von 8.` : ''; }
+            else if (cc.pointMode && cc.mode === 'white') hint.innerHTML = 'Jetzt <b>Weißabgleich</b>: tippe auf eine <b>weiße Stelle der Karte</b> (nicht im Schatten, nicht auf der Küvette).';
+            else if (cc.pointMode && cc.mode === 'sample') hint.innerHTML = cc.sample ? 'Probe gesetzt. Stimmt die Stelle nicht, tippe die Küvettenmitte erneut.' : 'Zum Schluss: tippe auf die <b>Mitte der Küvette</b>. Danach kommt das Ergebnis.';
+            else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok') && !cc.sample) hint.innerHTML = '✓ Karte erkannt. Prüfe die <b>rosa Ecken</b> (müssen an den äußeren Balkenenden liegen). Dann <b>tippe auf die Mitte der Küvette</b> im Foto. Danach kommt das Ergebnis.';
             else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok')) hint.innerHTML = cc.sampleCup ? '✓ Karte und Küvette automatisch erkannt (grünes <b>P</b> = Mitte der Küvette). Stimmt die Stelle nicht, tippe auf die Küvettenmitte.' : cc.sampleRing ? '✓ Karte erkannt. Die Probe wird am <b>Mittelpunkt des Kreises</b> gemessen (grünes <b>P</b>, Mitte oben im weißen Streifen). Steht die Küvette woanders, tippe auf ihre Mitte.' : '✓ Karte und gefärbte Probe automatisch erkannt (grünes <b>P</b>). Stimmt die Stelle nicht, tippe die Probe selbst an.';
             else if (useCard && cc.auto === 'tapped') hint.innerHTML = 'Probe von dir gesetzt. Karte automatisch erkannt.';
             else if (useCard && cc.auto === 'nosample' && cc.mode === 'sample') hint.innerHTML = 'Karte erkannt, aber keine gefärbte Probe gefunden (klares Wasser oder Küvette nicht auf der Karte?). Tippe die <b>Probe</b> selbst an.';
@@ -2443,12 +2454,23 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             items.forEach(it => { const a = by.get(it.v) || []; a.push(it.lab); by.set(it.v, a); });
             return [...by.entries()].map(([v, labs]) => ({ v, lab: [0, 1, 2].map(k => labs.reduce((s, l) => s + l[k], 0) / labs.length) })).sort((a, b) => a.v - b.v);
         }
+        /* Kontrolle: alle 8 Referenzfelder – gemessene Farbe (oben) gegen hinterlegte Karte (unten) + die Probe */
+        function ccRefTable() {
+            if (!ccUsesCard() || (!cc.pointMode && cc.corners.length !== 4)) return '';
+            const pts = cc.pointMode ? ccTapPts() : ccSwatchPts(cc.corners); if (!pts) return '';
+            const chip = rgb => `<span style="display:block;height:18px;background:rgb(${rgb.map(v => Math.max(0, Math.min(255, Math.round(v)))).join(',')})"></span>`;
+            const cell = q => { const tpl = cc.card[q.row][q.idx], m = ccNorm(q.rgb), d = ccDist(ccLab(m), ccLab(tpl.rgb)), bad = d > 10;
+                return `<div style="flex:1;min-width:0;text-align:center;font-size:.68rem;${bad ? 'outline:2px solid #ff6b6b;' : ''}border-radius:4px;overflow:hidden"><div style="font-weight:700">${fmtNum(q.v)}</div>${chip(m)}${chip(tpl.rgb)}<div style="opacity:.75">Δ${d.toFixed(0)}</div></div>`; };
+            const rowHtml = r => `<div style="display:flex;gap:4px;margin-top:4px">${pts.filter(q => q.row === r).map(cell).join('')}</div>`;
+            const pc = cc.sample ? ccNorm(cc.sample.rgb) : null;
+            return `<div style="margin-top:10px;font-size:.74rem"><b style="font-size:.85rem">Kontrolle der Referenzfelder</b> <span style="opacity:.7">(oben: gemessen · unten: hinterlegte Karte · rot = weicht stark ab)</span>${rowHtml('high')}${rowHtml('low')}${pc ? `<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="width:46px;display:block">${chip(pc)}</span><span>Probe (P) gemessen</span></div>` : ''}</div>`;
+        }
         function ccResult() {
             const box = document.getElementById('ccRes'); if (!box || !cc) return;
             cc.res = null;
             let list, sLab = cc.sample ? ccLab(ccNorm(cc.sample.rgb)) : null, note = '';
             if (ccUsesCard()) {
-                const pts = cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null;
+                const pts = cc.pointMode ? ccTapPts() : (cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null);
                 if (pts) list = ccRamp(pts.map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) })));
                 else { list = ccRamp(['low', 'high'].flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: ccLab(r.rgb) })))); note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).'; }
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
@@ -2462,7 +2484,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const dist = ccDist(s, [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]]);
                 if (!best || dist < best.dist) best = { i, t, dist, v: list[i].v + t * (list[i + 1].v - list[i].v) };
             }
-            const dec = COLOR_DEC[cc.k], val = Number(best.v.toFixed(dec));
+            const dec = COLOR_DEC[cc.k], minNZ = Math.min(...list.map(r => r.v).filter(v => v > 0)); let val = Number(best.v.toFixed(dec)); if (isFinite(minNZ) && best.v < minNZ * 0.5) val = 0;
             cc.res = val;
             const near = list.reduce((a, r) => ccDist(s, r.lab) < ccDist(s, a.lab) ? r : a, list[0]);
             let warn = note;
@@ -2470,7 +2492,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
             box.style.display = 'block';
-            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
         }
         function ccTake() {
             if (cc.res === null) return;

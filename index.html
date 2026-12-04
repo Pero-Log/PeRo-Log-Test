@@ -1923,9 +1923,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
 
         /* ===== Foto-Farbvergleich (ohne KI) ===== */
         const COLOR_DEC = { kh: 1, ca: 0, mg: 0, no3: 1, po4: 2 };
-        /* Hinterlegte Farbkarten (aus Scans ausgelesen). u/w = Position der Feldmitte relativ zur Karte (Rahmen = äußere Enden der schwarzen Balken). */
-        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [237, 227, 236]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [217, 186, 219]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 112, 197]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [162, 45, 176]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [237, 228, 237]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [242, 235, 243]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [246, 244, 247]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [253, 253, 253]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [205, 217, 229]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [185, 213, 228]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [130, 200, 225]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [2, 157, 214]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [206, 218, 230]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [221, 224, 231]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [228, 227, 233]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [235, 229, 231]}]}};
-        const CARD_INFO = { po4: { name: 'Karte PO4 / Si', low: 'Niedrig (untere Reihe: 0–0,25)', high: 'Hoch (obere Reihe: 0,25–3)' }, no3: { name: 'Karte NO3', low: 'Niedrig (untere Reihe: 0–10)', high: 'Hoch (obere Reihe: 10–100)' } };
+        /* Hinterlegte Farbkarten (aus Fotos ausgelesen, auf Papierweiß = 200 normiert). u/w = Position der Feldmitte relativ zur Karte (Rahmen = äußere Enden der schwarzen Balken). */
+        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}};
+        const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' } };
         let cc = null;
         function ccCards() { try { return JSON.parse(lsGet('pero_cards')) || {}; } catch (e) { return {}; } }
         function ccLab(c) {
@@ -1937,17 +1937,18 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             return [0.35 * (116 * y - 16), 500 * (x - y), 200 * (y - z)]; /* Helligkeit schwächer gewichtet: Licht/Schatten sollen weniger zählen als der Farbton */
         }
         function ccDist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+        function ccMed(a) { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; }
         function ccNorm(c) {
             if (!cc.white) return c;
-            return c.map((v, i) => Math.max(0, Math.min(255, v * 255 / Math.max(40, cc.white[i]))));
+            return c.map((v, i) => Math.max(0, Math.min(255, v * 200 / Math.max(40, cc.white[i]))));
         }
         function ccAvg(x, y, rr) {
-            const r = rr || Math.max(3, Math.round(cc.w / 140)), ctx = cc.src.getContext('2d');
-            const x0 = Math.max(0, Math.round(x - r)), y0 = Math.max(0, Math.round(y - r));
-            const w = Math.max(1, Math.min(cc.w - x0, 2 * r + 1)), h = Math.max(1, Math.min(cc.h - y0, 2 * r + 1));
-            const d = ctx.getImageData(x0, y0, w, h).data; let R = 0, G = 0, B = 0, n = 0;
-            for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; }
-            return [R / n, G / n, B / n];
+            const r = rr || Math.max(3, Math.round(cc.w / 140));
+            if (!cc.data) cc.data = cc.src.getContext('2d').getImageData(0, 0, cc.w, cc.h).data;
+            const x0 = Math.max(0, Math.round(x - r)), y0 = Math.max(0, Math.round(y - r)), x1 = Math.min(cc.w - 1, Math.round(x + r)), y1 = Math.min(cc.h - 1, Math.round(y + r));
+            let R = 0, G = 0, B = 0, n = 0;
+            for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const i = (yy * cc.w + xx) * 4; R += cc.data[i]; G += cc.data[i + 1]; B += cc.data[i + 2]; n++; }
+            return n ? [R / n, G / n, B / n] : [128, 128, 128];
         }
         /* Perspektive: Einheitsquadrat (u,w) -> Foto (x,y) aus 4 Eckpunkten */
         function ccHomography(c) {
@@ -1968,15 +1969,118 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             return (u, v) => { const d = h[6] * u + h[7] * v + 1; return { x: (h[0] * u + h[1] * v + h[2]) / d, y: (h[3] * u + h[4] * v + h[5]) / d }; };
         }
         function ccUsesCard() { return !!(cc.card && !cc.manual); }
-        function ccCardPts() {
-            if (!ccUsesCard() || cc.corners.length < 4) return null;
-            const map = ccHomography(cc.corners); if (!map) return null;
-            const w = Math.hypot(cc.corners[1].x - cc.corners[0].x, cc.corners[1].y - cc.corners[0].y), rr = Math.max(3, Math.min(40, Math.round(w * 0.04)));
-            return cc.card[cc.range].map(r => { const p = map(r.u, r.w); return { v: r.v, x: p.x, y: p.y, rgb: ccAvg(p.x, p.y, rr) }; });
+        function ccCardW(c) { return Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y); }
+        /* alle 8 Farbfelder der Karte im Foto */
+        function ccSwatchPts(c) {
+            const map = ccHomography(c); if (!map) return null;
+            const rr = Math.max(3, Math.min(40, Math.round(ccCardW(c) * 0.04))), out = [];
+            ['low', 'high'].forEach(row => cc.card[row].forEach((r, idx) => { const p = map(r.u, r.w); out.push({ v: r.v, row, idx, x: p.x, y: p.y, rgb: ccAvg(p.x, p.y, rr) }); }));
+            return out;
+        }
+        /* Raster über die weißen Streifen der Karte (oben/unten, ohne Farbfelder) */
+        function ccBandGrid(c) {
+            const map = ccHomography(c); if (!map) return [];
+            const rr = Math.max(2, Math.round(ccCardW(c) * 0.012)), g = [];
+            [[0.06, 0.32, 0], [0.70, 0.92, 1]].forEach(([w0, w1, band]) => {
+                let iw = 0;
+                for (let w = w0; w <= w1 + 1e-6; w += 0.03, iw++) {
+                    let iu = 0;
+                    for (let u = 0.10; u <= 0.90 + 1e-6; u += 0.025, iu++) {
+                        const p = map(u, w);
+                        if (p.x < 0 || p.y < 0 || p.x >= cc.w || p.y >= cc.h) continue;
+                        g.push({ band, iu, iw, u, w, x: p.x, y: p.y, rgb: ccAvg(p.x, p.y, rr) });
+                    }
+                }
+            });
+            return g;
+        }
+        /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
+        function ccAutoQuad() {
+            const sc = Math.min(1, 480 / cc.w), w = Math.round(cc.w * sc), h = Math.round(cc.h * sc), n = w * h;
+            const t = document.createElement('canvas'); t.width = w; t.height = h;
+            const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cc.src, 0, 0, w, h);
+            const d = g.getImageData(0, 0, w, h).data, mxv = new Uint8Array(n), mnv = new Uint8Array(n), hist = new Array(256).fill(0);
+            for (let i = 0; i < n; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; const mx = Math.max(r, gg, b); mxv[i] = mx; mnv[i] = Math.min(r, gg, b); hist[mx]++; }
+            let acc = 0, p12 = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.12) { p12 = v; break; } }
+            const T = Math.max(40, Math.min(90, p12 + 12));
+            let mask = new Uint8Array(n);
+            for (let i = 0; i < n; i++) mask[i] = (mxv[i] < T && (mxv[i] - mnv[i]) < 0.45 * mxv[i] + 12) ? 1 : 0;
+            const m2 = new Uint8Array(n);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && mask[yy * w + xx]) { v = 1; break; } } m2[y * w + x] = v; }
+            const lab = new Int32Array(n), stack = new Int32Array(n); let best = null, cur = 0;
+            for (let s0 = 0; s0 < n; s0++) {
+                if (!m2[s0] || lab[s0]) continue;
+                cur++; let sp = 0, cnt = 0; stack[sp++] = s0; lab[s0] = cur;
+                let minx = w, maxx = 0, miny = h, maxy = 0, a1 = [1e9, 0, 0], a2 = [-1e9, 0, 0], b1 = [1e9, 0, 0], b2 = [-1e9, 0, 0];
+                while (sp) {
+                    const i = stack[--sp], x = i % w, y = (i / w) | 0; cnt++;
+                    if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+                    const sm = x + y, df = x - y;
+                    if (sm < a1[0]) a1 = [sm, x, y]; if (sm > a2[0]) a2 = [sm, x, y]; if (df < b1[0]) b1 = [df, x, y]; if (df > b2[0]) b2 = [df, x, y];
+                    if (x > 0 && m2[i - 1] && !lab[i - 1]) { lab[i - 1] = cur; stack[sp++] = i - 1; }
+                    if (x < w - 1 && m2[i + 1] && !lab[i + 1]) { lab[i + 1] = cur; stack[sp++] = i + 1; }
+                    if (y > 0 && m2[i - w] && !lab[i - w]) { lab[i - w] = cur; stack[sp++] = i - w; }
+                    if (y < h - 1 && m2[i + w] && !lab[i + w]) { lab[i + w] = cur; stack[sp++] = i + w; }
+                }
+                const bw = maxx - minx + 1, bh = maxy - miny + 1, area = bw * bh, fill = cnt / area, asp = bw / bh;
+                if (cnt < n * 0.004 || fill < 0.04 || fill > 0.7 || asp < 0.6 || asp > 1.7) continue;
+                if (!best || area > best.area) best = { area, c: [a1, b2, a2, b1] };
+            }
+            if (!best) return null;
+            return best.c.map(p => ({ x: p[1] / sc, y: p[2] / sc }));
+        }
+        function ccRotate(c, r) { return c.slice(r).concat(c.slice(0, r)); }
+        /* 2) Drehung der Karte herausfinden (0/90/180/270°): Farbfelder müssen zur hinterlegten Karte passen */
+        function ccPickRot(base) {
+            let best = null;
+            for (let r = 0; r < 4; r++) {
+                const c = ccRotate(base, r), pts = ccSwatchPts(c); if (!pts) continue;
+                const grid = ccBandGrid(c); if (!grid.length) continue;
+                const white = [0, 1, 2].map(k => ccMed(grid.map(q => q.rgb[k])));
+                let cost = 0;
+                pts.forEach(q => { const tpl = cc.card[q.row][q.idx], nrm = q.rgb.map((v, i) => Math.min(255, v * 200 / Math.max(40, white[i]))); cost += ccDist(ccLab(nrm), ccLab(tpl.rgb)); });
+                if (!best || cost < best.cost) best = { r, c, cost: cost / pts.length };
+            }
+            return best;
+        }
+        /* 3) Probe finden: farbige Fläche (Küvette) auf den weißen Streifen der Karte */
+        function ccFindSample(c) {
+            const grid = ccBandGrid(c); if (grid.length < 20) return null;
+            const labs = grid.map(q => ccLab(q.rgb)), ma = ccMed(labs.map(l => l[1])), mb = ccMed(labs.map(l => l[2]));
+            const ch = labs.map(l => Math.hypot(l[1] - ma, l[2] - mb)), mc = ccMed(ch), mad = ccMed(ch.map(v => Math.abs(v - mc)));
+            const thr = Math.max(4, mc + 3 * mad + 1.5);
+            const key = q => q.band + ':' + q.iu + ':' + q.iw, idx = new Map(); grid.forEach((q, i) => idx.set(key(q), i));
+            const seen = new Set(); let best = null;
+            grid.forEach((q0, i0) => {
+                if (seen.has(i0) || ch[i0] < thr) return;
+                const st = [i0], mem = []; seen.add(i0);
+                while (st.length) {
+                    const i = st.pop(), q = grid[i]; mem.push(i);
+                    for (let du = -1; du <= 1; du++) for (let dw = -1; dw <= 1; dw++) { const j = idx.get(q.band + ':' + (q.iu + du) + ':' + (q.iw + dw)); if (j !== undefined && !seen.has(j) && ch[j] >= thr) { seen.add(j); st.push(j); } }
+                }
+                if (!best || mem.length > best.length) best = mem;
+            });
+            if (!best || best.length < 5) return null;
+            const cx = best.reduce((s, i) => s + grid[i].x, 0) / best.length, cy = best.reduce((s, i) => s + grid[i].y, 0) / best.length;
+            const rad = Math.max(...best.map(i => Math.hypot(grid[i].x - cx, grid[i].y - cy))) || 1;
+            let core = best.filter(i => Math.hypot(grid[i].x - cx, grid[i].y - cy) <= rad * 0.65); if (core.length < 3) core = best;
+            const rgb = [0, 1, 2].map(k => ccMed(core.map(i => grid[i].rgb[k])));
+            return { x: cx, y: cy, rgb, n: best.length };
+        }
+        function ccAutoRun() {
+            const hint = document.getElementById('ccHint');
+            let q = null; try { q = ccAutoQuad(); } catch (e) { q = null; }
+            if (!q) { cc.auto = 'noquad'; cc.mode = 'corners'; return; }
+            const pick = ccPickRot(q);
+            if (!pick) { cc.auto = 'noquad'; cc.mode = 'corners'; return; }
+            cc.corners = pick.c; cc.autoCost = pick.cost;
+            const smp = ccFindSample(cc.corners);
+            cc.sample = smp ? { x: smp.x, y: smp.y, rgb: smp.rgb } : null;
+            cc.auto = smp ? 'ok' : 'nosample'; cc.mode = 'sample';
         }
         function openColor(k) {
             const card = CARD_DEFS[k] || null;
-            cc = { k, card, range: 'low', corners: [], w: 0, h: 0, src: null, sample: null, white: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null };
+            cc = { k, card, corners: [], w: 0, h: 0, src: null, data: null, sample: null, white: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null, auto: '' };
             let ov = document.getElementById('ccOv');
             if (!ov) { ov = document.createElement('div'); ov.id = 'ccOv'; ov.className = 'cc-ov'; document.body.appendChild(ov); }
             ov.style.display = 'block';
@@ -1984,10 +2088,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
                 <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto auswählen / aufnehmen</button>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
-                <div class="cc-modes" id="ccRange"></div>
                 <canvas id="ccCv" class="cc-cv"></canvas>
                 <div class="cc-modes" id="ccModes"></div>
-                <div class="cc-hint" id="ccHint">Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.</div>
+                <div class="cc-hint" id="ccHint"></div>
                 <div id="ccRefs"></div>
                 <div class="cc-res" id="ccRes" style="display:none"></div>
                 <div class="cc-act" id="ccAct"></div>
@@ -2004,9 +2107,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
                 cc.w = Math.round(img.width * sc); cc.h = Math.round(img.height * sc);
                 cc.src = document.createElement('canvas'); cc.src.width = cc.w; cc.src.height = cc.h;
                 cc.src.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cc.w, cc.h);
-                URL.revokeObjectURL(url);
+                cc.data = null; URL.revokeObjectURL(url);
                 const cv = document.getElementById('ccCv'); cv.width = cc.w; cv.height = cc.h; cv.style.display = 'block';
-                cc.sample = null; cc.white = null; cc.refs = []; cc.corners = []; cc.mode = ccUsesCard() ? 'corners' : 'sample';
+                cc.sample = null; cc.white = null; cc.refs = []; cc.corners = []; cc.auto = ''; cc.mode = ccUsesCard() ? 'corners' : 'sample';
+                if (ccUsesCard()) ccAutoRun();
                 ccDraw(); ccRender();
             };
             img.onerror = () => { const h = document.getElementById('ccHint'); if (h) h.textContent = 'Das Bild konnte nicht gelesen werden.'; };
@@ -2023,7 +2127,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
                 ccDraw(); ccRender(); return;
             }
             const rgb = ccAvg(x, y);
-            if (cc.mode === 'sample') { cc.sample = { x, y, rgb }; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
+            if (cc.mode === 'sample') { cc.sample = { x, y, rgb }; cc.auto = cc.auto === 'ok' ? 'tapped' : cc.auto; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
             else if (cc.mode === 'white') { cc.white = rgb; cc.mode = 'sample'; }
             else { cc.refs.push({ x, y, rgb, v: '' }); }
             ccDraw(); ccRender();
@@ -2041,38 +2145,42 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             };
             if (ccUsesCard() && cc.corners.length) {
                 if (cc.corners.length === 4) { g.lineWidth = 2; g.strokeStyle = '#ff4fd8'; g.beginPath(); cc.corners.forEach((c, i) => i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)); g.closePath(); g.stroke(); }
-                cc.corners.forEach((c, i) => mark(c, String(i + 1), '#ff4fd8', R * 0.7));
-                const pts = ccCardPts();
-                if (pts) pts.forEach(q => mark(q, String(q.v).replace('.', ','), '#5cc9de', Math.max(5, R * 0.45)));
+                cc.corners.forEach((c, i) => mark(c, cc.auto && cc.auto !== 'noquad' ? '' : String(i + 1), '#ff4fd8', R * 0.5));
+                const pts = cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null;
+                if (pts) pts.forEach(q => mark(q, String(q.v).replace('.', ','), '#5cc9de', Math.max(4, R * 0.35)));
             }
             cc.refs.forEach((p, i) => mark(p, String(i + 1), '#ffd23f'));
             if (cc.sample) mark(cc.sample, 'P', '#2dffb3');
         }
         function ccMode(m) { cc.mode = m; ccRender(); }
-        function ccSetRange(r) { cc.range = r; ccDraw(); ccRender(); }
         function ccManual(on) { cc.manual = on; cc.mode = on ? 'sample' : (cc.corners.length < 4 ? 'corners' : 'sample'); ccDraw(); ccRender(); }
+        function ccRedo() { cc.corners = []; cc.mode = 'corners'; cc.auto = 'manual'; ccDraw(); ccRender(); }
         function ccActHtml() {
             const stored = ccCards()[cc.k], n = cc.refs.filter(r => ccVal(r) !== null).length;
-            if (ccUsesCard()) return `<button type="button" class="cc-b" onclick="ccManual(true)">Felder selbst antippen</button>` + (cc.corners.length ? `<button type="button" class="cc-b" onclick="cc.corners=[];cc.mode='corners';ccDraw();ccRender()">Ecken neu setzen</button>` : '');
+            if (ccUsesCard()) return (cc.src ? `<button type="button" class="cc-b" onclick="ccAutoAgain()">Automatisch neu erkennen</button>` : '') + `<button type="button" class="cc-b" onclick="ccManual(true)">Felder selbst antippen</button>`;
             return (cc.card ? `<button type="button" class="cc-b" onclick="ccManual(false)">Hinterlegte Karte nutzen</button>` : '')
                 + (stored ? `<button type="button" class="cc-b" onclick="ccUseStored(${cc.useStored ? 'false' : 'true'})">${cc.useStored ? 'Felder selbst antippen' : 'Gespeicherte Karte nutzen'}</button>` : '')
                 + (!cc.useStored && n >= 2 ? `<button type="button" class="cc-b" onclick="ccSaveCard()">Karte merken</button>` : '')
                 + (stored ? `<button type="button" class="cc-b" onclick="ccDelCard()">Gespeicherte löschen</button>` : '');
         }
+        function ccAutoAgain() { cc.sample = null; cc.corners = []; ccAutoRun(); ccDraw(); ccRender(); }
         function ccRender() {
             if (!cc) return;
             const has = !!cc.src, stored = ccCards()[cc.k], useCard = ccUsesCard();
-            const m = document.getElementById('ccModes'), hint = document.getElementById('ccHint'), refs = document.getElementById('ccRefs'), act = document.getElementById('ccAct'), rg = document.getElementById('ccRange');
-            const info = cc.card ? CARD_INFO[cc.k] : null;
-            rg.innerHTML = (useCard && info) ? `<button type="button" class="cc-b${cc.range === 'low' ? ' on' : ''}" onclick="ccSetRange('low')">${info.low}</button><button type="button" class="cc-b${cc.range === 'high' ? ' on' : ''}" onclick="ccSetRange('high')">${info.high}</button>` : '';
-            m.innerHTML = has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccMode('corners')">① Karte (${cc.corners.length}/4)</button>` : '')
-                + `<button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">${useCard ? '② ' : '① '}Probe</button>`
+            const m = document.getElementById('ccModes'), hint = document.getElementById('ccHint'), refs = document.getElementById('ccRefs'), act = document.getElementById('ccAct');
+            m.innerHTML = has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccRedo()">Ecken setzen (${cc.corners.length}/4)</button>` : '')
+                + `<button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">${useCard ? 'Probe antippen' : '① Probe'}</button>`
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'ref' ? ' on' : ''}" onclick="ccMode('ref')" ${cc.useStored ? 'disabled' : ''}>② Kartenfeld</button>`)
-                + `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`) : '';
-            if (has) hint.innerHTML = cc.mode === 'corners' ? ['<b>Karte:</b> Tippe die 4 Ecken der Karte an, nacheinander <b>oben links, oben rechts, unten rechts, unten links</b>. Die Karte so gedreht, dass „PO4 / Si“ bzw. „NO3“ unten rechts steht. Ecke = äußeres Ende der schwarzen Balken.', ''][0]
-                : cc.mode === 'sample' ? 'Tippe mitten auf die <b>Probe</b> (Küvette, nur die Flüssigkeit).'
-                : cc.mode === 'white' ? 'Tippe auf eine <b>weiße Fläche</b> im Foto (z. B. Papier, Kartenrand). Damit werden Lichtunterschiede ausgeglichen.'
-                : 'Tippe nacheinander auf die <b>Farbfelder der Karte</b> und trage unten jeweils den Wert ein (mind. 2).';
+                + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`)) : '';
+            if (!has) hint.innerHTML = useCard ? 'Foto vom Test machen: Küvette auf einen <b>weißen Streifen der Karte</b> stellen, ganze Karte im Bild, von oben, Tageslicht, keine Reflexe. Den Rest erkennt die App selbst.' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
+            else if (useCard && cc.mode === 'sample' && cc.auto === 'ok') hint.innerHTML = '✓ Karte und Probe automatisch erkannt (grünes <b>P</b> = Probe). Stimmt die Stelle nicht, tippe die Probe selbst an.';
+            else if (useCard && cc.auto === 'tapped') hint.innerHTML = 'Probe von dir gesetzt. Karte automatisch erkannt.';
+            else if (useCard && cc.auto === 'nosample' && cc.mode === 'sample') hint.innerHTML = 'Karte erkannt, aber keine gefärbte Probe gefunden (klares Wasser oder Küvette nicht auf der Karte?). Tippe die <b>Probe</b> selbst an.';
+            else if (useCard && cc.auto === 'noquad') hint.innerHTML = 'Karte nicht automatisch gefunden. Tippe die 4 Ecken: <b>oben links, oben rechts, unten rechts, unten links</b> (äußere Enden der schwarzen Balken, Karte so gedreht, dass das Kürzel unten rechts steht).';
+            else if (useCard && cc.mode === 'corners') hint.innerHTML = 'Tippe die 4 Ecken der Karte: <b>oben links, oben rechts, unten rechts, unten links</b> (äußere Enden der schwarzen Balken).';
+            else if (cc.mode === 'sample') hint.innerHTML = 'Tippe mitten auf die <b>Probe</b> (Küvette, nur die Flüssigkeit).';
+            else if (cc.mode === 'white') hint.innerHTML = 'Tippe auf eine <b>weiße Fläche</b> im Foto (z. B. Papier, Kartenrand). Damit werden Lichtunterschiede ausgeglichen.';
+            else hint.innerHTML = 'Tippe nacheinander auf die <b>Farbfelder der Karte</b> und trage unten jeweils den Wert ein (mind. 2).';
             if (useCard) refs.innerHTML = '';
             else if (cc.useStored) refs.innerHTML = `<div class="cc-hint">Gespeicherte Karte wird verwendet (${stored ? stored.length : 0} Felder).</div>`;
             else refs.innerHTML = cc.refs.map((p, i) => { const c = p.rgb.map(Math.round); return `<div class="cc-ref"><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i><span style="color:#ffd23f;font-weight:800;width:16px">${i + 1}</span><input type="text" inputmode="decimal" placeholder="Wert" value="${escapeHtml(String(p.v))}" oninput="ccRefV(${i},this.value)"><button type="button" onclick="ccRefDel(${i})" aria-label="Entfernen">✕</button></div>`; }).join('');
@@ -2091,16 +2199,22 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             document.getElementById('ccAct').innerHTML = ccActHtml();
         }
         function ccDelCard() { const all = ccCards(); delete all[cc.k]; lsSet('pero_cards', JSON.stringify(all)); cc.useStored = false; ccRender(); }
+        /* beide Reihen einer Karte bilden eine durchgehende Skala (z. B. NO3: 0–2–5–10–25–50–100); gleiche Werte werden gemittelt */
+        function ccRamp(items) {
+            const by = new Map();
+            items.forEach(it => { const a = by.get(it.v) || []; a.push(it.lab); by.set(it.v, a); });
+            return [...by.entries()].map(([v, labs]) => ({ v, lab: [0, 1, 2].map(k => labs.reduce((s, l) => s + l[k], 0) / labs.length) })).sort((a, b) => a.v - b.v);
+        }
         function ccResult() {
             const box = document.getElementById('ccRes'); if (!box || !cc) return;
             cc.res = null;
             let list, sLab = cc.sample ? ccLab(ccNorm(cc.sample.rgb)) : null, note = '';
             if (ccUsesCard()) {
-                const pts = ccCardPts();
-                if (pts) list = pts.map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) }));
-                else { list = cc.card[cc.range].map(r => ({ v: r.v, lab: ccLab(r.rgb) })); note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).'; }
-            } else list = cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null);
-            list = list.sort((a, b) => a.v - b.v);
+                const pts = cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null;
+                if (pts) list = ccRamp(pts.map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) })));
+                else { list = ccRamp(['low', 'high'].flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: ccLab(r.rgb) })))); note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).'; }
+                if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
+            } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
             if (!cc.sample || list.length < 2) { box.style.display = 'none'; return; }
             const s = sLab;
             let best = null;
@@ -2114,7 +2228,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
             cc.res = val;
             const near = list.reduce((a, r) => ccDist(s, r.lab) < ccDist(s, a.lab) ? r : a, list[0]);
             let warn = note;
-            if (best.dist > 20) warn = (warn ? warn + ' ' : '') + 'Die Probe passt schlecht zur Karte (anderes Licht, falscher Bereich oder falscher Farbton). Ergebnis nur grob.';
+            if (best.dist > 20) warn = (warn ? warn + ' ' : '') + 'Die Probe passt schlecht zur Karte (anderes Licht oder falscher Farbton). Ergebnis nur grob.';
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
             box.style.display = 'block';
@@ -2146,7 +2260,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + k), setItem: (k
                 const ph = heim && m.ph ? m.ph : { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
                 const lbl = `${cfg.label}${cfg.unit ? ' (' + cfg.unit + ')' : ''}`;
                 return `<div class="form-group vt">
-                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && COLOR_DEC[k] !== undefined) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
+                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && CARD_DEFS[k]) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
                     ${heim ? `<select id="meth_${k}" class="input-styled meth-sel" onchange="onMethodChange('${k}')" aria-label="Messmethode ${cfg.label}">${opts}</select>` : ''}
                     <input type="number" step="any" inputmode="decimal" id="val_${k}" class="input-styled vt-in" placeholder="${ph}" value="${keep[k] ? keep[k].raw : ''}" oninput="onRawInput('${k}')">
                     ${(heim && m.conv === 'denst') ? `<input type="number" step="any" inputmode="decimal" id="saltemp" class="input-styled" style="margin-top:6px;" placeholder="Wassertemperatur °C (leer = Temperaturfeld/25)" value="${keep.saltemp || ''}" oninput="onRawInput('sal')">` : ''}

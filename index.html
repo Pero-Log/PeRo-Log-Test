@@ -2026,8 +2026,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
         function ccAutoQuad(srcCv, maxW) {
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
-            for (const T of [null, 'paper', 46, 60]) {
-                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
+            for (const T of [null, 'paper', 'rect', 46, 60]) {
+                let q = null; try { q = (T === 'paper') ? ccPaperQuad(srcCv, maxW) : (T === 'rect') ? ccPaperQuad(srcCv, maxW, 'rect') : ccQuadFromCanvas(srcCv, maxW, T); } catch (e) { q = null; }
                 if (!q) continue;
                 const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
                 if (!best || cost < best.cost) best = { q, cost };
@@ -2073,7 +2073,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
 
         /* Alternative: helles Papier finden und die schwarzen Randbalken dazunehmen (hilft bei dunklem Untergrund) */
-        function ccPaperQuad(srcCv, maxW) {
+        function ccPaperQuad(srcCv, maxW, mode) {
             const sc = Math.min(1, maxW / srcCv.width), w = Math.round(srcCv.width * sc), h = Math.round(srcCv.height * sc), n = w * h;
             const t = document.createElement('canvas'); t.width = w; t.height = h;
             const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(srcCv, 0, 0, w, h);
@@ -2102,10 +2102,34 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const bwid = maxx - minx + 1, rr = Math.max(2, Math.round(bwid * 0.045));
             const near = morph(paper, true, Math.max(2, Math.round(rr * 0.8))), dark = new Uint8Array(n);
             for (let i = 0; i < n; i++) dark[i] = (near[i] && !paper[i] && mx[i] < T * 0.62 && (mx[i] - mn[i]) < 0.12 * mx[i] + 4) ? 1 : 0;
+            if (mode === 'rect') return ccFitRect(paper, w, h, sc, srcCv);
             let a1 = [1e9, 0, 0], a2 = [-1e9, 0, 0], b1 = [1e9, 0, 0], b2 = [-1e9, 0, 0];
             for (let i = 0; i < n; i++) { if (!paper[i] && !dark[i]) continue; const x = i % w, y = (i / w) | 0, sm = x + y, df = x - y;
                 if (sm < a1[0]) a1 = [sm, x, y]; if (sm > a2[0]) a2 = [sm, x, y]; if (df < b1[0]) b1 = [df, x, y]; if (df > b2[0]) b2 = [df, x, y]; }
             return [a1, b2, a2, b1].map(p => ({ x: p[1] / sc, y: p[2] / sc }));
+        }
+        /* Rechteck an die helle Fläche anpassen; ragende Teile (Küvette) fallen durch die Profil-Schwelle heraus. Danach je Seite prüfen, ob die schwarzen Balken außen dazugehören. */
+        function ccFitRect(paper, w, h, sc, srcCv) {
+            const xs = [], ys = []; for (let i = 0; i < paper.length; i += 1) if (paper[i]) { xs.push(i % w); ys.push((i / w) | 0); }
+            const fit = th => {
+                const c = Math.cos(th), s = Math.sin(th), us = new Float32Array(xs.length), vs = new Float32Array(xs.length); let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
+                for (let k = 0; k < xs.length; k++) { const u = xs[k] * c + ys[k] * s, v = -xs[k] * s + ys[k] * c; us[k] = u; vs[k] = v; if (u < umin) umin = u; if (u > umax) umax = u; if (v < vmin) vmin = v; if (v > vmax) vmax = v; }
+                const nu = Math.ceil(umax - umin) + 1, nv = Math.ceil(vmax - vmin) + 1, hu = new Float32Array(nu), hv = new Float32Array(nv);
+                for (let k = 0; k < xs.length; k++) { hu[(us[k] - umin) | 0]++; hv[(vs[k] - vmin) | 0]++; }
+                const rng = (hist, off) => { let mxh = 0; for (const q of hist) if (q > mxh) mxh = q; let a = 0, b = hist.length - 1; while (a < b && hist[a] < 0.6 * mxh) a++; while (b > a && hist[b] < 0.6 * mxh) b--; return [a + off, b + off + 1]; };
+                const ru = rng(hu, umin), rv = rng(hv, vmin);
+                let sq = 0; for (const q of hu) sq += q * q; for (const q of hv) sq += q * q;
+                return { th, ru, rv, area: -sq };
+            };
+            let best = null; for (let d = -14; d <= 14; d += 1) { const f = fit(d * Math.PI / 180); if (!best || f.area < best.area) best = f; }
+            const c0 = best.th; for (let d = -2; d <= 2; d += 0.5) { const f = fit(c0 + d * Math.PI / 180); if (f.area < best.area) best = f; }
+            const cs = Math.cos(best.th), sn = Math.sin(best.th), back = (u, v) => ({ x: (u * cs - v * sn) / sc, y: (u * sn + v * cs) / sc });
+            const wd = best.ru[1] - best.ru[0], hg = best.rv[1] - best.rv[0];
+            const e = [0, 0, 0, 0], mk = () => [back(best.ru[0] - e[0] * wd, best.rv[0] - e[1] * hg), back(best.ru[1] + e[2] * wd, best.rv[0] - e[1] * hg), back(best.ru[1] + e[2] * wd, best.rv[1] + e[3] * hg), back(best.ru[0] - e[0] * wd, best.rv[1] + e[3] * hg)];
+            const cost = q => { const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null; return rp ? rp.cost : 1e8; };
+            let cur = cost(mk());
+            for (let side = 0; side < 4; side++) for (const ex of [0.025, 0.05]) { const old = e[side]; e[side] = ex; const cc2 = cost(mk()); if (cc2 < cur - 0.3) cur = cc2; else e[side] = old; }
+            return mk();
         }
         function ccRotate(c, r) { return c.slice(r).concat(c.slice(0, r)); }
         /* Passung einer Kartenfläche zur hinterlegten Karte (mittlere Farbabweichung der 8 Felder, auf Papierweiß normiert) */
@@ -2158,6 +2182,28 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const rgb = [0, 1, 2].map(k => ccMed(core.map(i => grid[i].rgb[k])));
             return { x: cx, y: cy, rgb, n: best.length, chroma: best.reduce((a, i) => a + ch[i], 0) / best.length };
         }
+        /* Küvette automatisch finden: im oberen weißen Streifen alles, was vom Papierweiß abweicht (Glasrand, Schatten, Flüssigkeit) */
+        function ccFindCup(c) {
+            const grid = ccBandGrid(c); if (grid.length < 30) return null;
+            const ref = grid.filter(q => q.band === 1), top = grid.filter(q => q.band === 0); if (ref.length < 10 || top.length < 20) return null;
+            const wh = [0, 1, 2].map(k => ccMed(ref.map(q => q.rgb[k]))), wl = ccLab(wh);
+            const dev = top.map(q => { const l = ccLab(q.rgb); return Math.hypot((l[0] - wl[0]) * 0.6, l[1] - wl[1], l[2] - wl[2]); });
+            const md = ccMed(dev), thr = Math.max(5, md + 3);
+            const key = q => q.iu + ':' + q.iw, idx = new Map(); top.forEach((q, i) => idx.set(key(q), i));
+            const seen = new Set(); let best = null;
+            top.forEach((q0, i0) => {
+                if (seen.has(i0) || dev[i0] < thr) return;
+                const st = [i0], mem = []; seen.add(i0);
+                while (st.length) { const i = st.pop(), q = top[i]; mem.push(i);
+                    for (let du = -1; du <= 1; du++) for (let dw = -1; dw <= 1; dw++) { const j = idx.get((q.iu + du) + ':' + (q.iw + dw)); if (j !== undefined && !seen.has(j) && dev[j] >= thr) { seen.add(j); st.push(j); } } }
+                if (!best || mem.length > best.length) best = mem;
+            });
+            if (!best || best.length < 14 || best.length > top.length * 0.75) return null;
+            const us = best.map(i => top[i].u), ws = best.map(i => top[i].w);
+            const u = (Math.min(...us) + Math.max(...us)) / 2, w = ws.reduce((a, b) => a + b, 0) / ws.length;
+            const map = ccHomography(c), p = map(u, w), r = Math.max(3, Math.round(ccCardW(c) * 0.03));
+            return { x: p.x, y: p.y, u, w, rgb: ccAvg(p.x, p.y, r), n: best.length, cup: true };
+        }
         /* Standardstelle der Probe: Mittelpunkt des Kreises im oberen weißen Streifen (so ist die Küvette laut Anleitung aufgestellt) */
         function ccDefaultSample(c) {
             const map = ccHomography(c), p = map(0.5, 0.155), r = Math.max(3, Math.round(ccCardW(c) * 0.03));
@@ -2179,8 +2225,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.corners = pick.c; cc.autoCost = pick.cost;
             /* Probe: deutlich gefärbte Fläche (Küvette irgendwo auf der Karte) ODER – sonst/beim Kamera-Rahmen – Kreis-Mittelpunkt */
             let smp = cc.guide ? null : ccFindSample(cc.corners);
-            if (!(smp && smp.chroma >= 8 && smp.n >= 10)) smp = ccDefaultSample(cc.corners);
-            cc.sample = { x: smp.x, y: smp.y, rgb: smp.rgb }; cc.sampleRing = !!smp.ring;
+            if (!(smp && smp.chroma >= 8 && smp.n >= 10)) { smp = null; try { smp = ccFindCup(cc.corners); } catch (e) { smp = null; } }
+            if (!smp) smp = ccDefaultSample(cc.corners);
+            cc.sample = { x: smp.x, y: smp.y, rgb: smp.rgb }; cc.sampleRing = !!smp.ring; cc.sampleCup = !!smp.cup;
             cc.auto = (cc.auto === 'guide' ? 'guideok' : 'ok'); cc.mode = 'sample';
         }
         function openColor(k) {
@@ -2260,11 +2307,12 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                         const pick = ccPickRot(q), rep = pick ? ccRepair(pick.c) : null;
                         let good = false, c4 = null, map = null;
                         if (rep && rep.cost < 22) { c4 = rep.c; const sd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), asp = (sd(c4[0], c4[1]) + sd(c4[3], c4[2])) / (sd(c4[0], c4[3]) + sd(c4[1], c4[2])); good = asp > 0.9 && asp < 1.35; map = good ? ccHomography(c4) : null; }
+                        let cupPt = null; if (good) { try { const cp = ccFindCup(c4); if (cp) cupPt = { x: cp.x, y: cp.y }; } catch (e) { cupPt = null; } }
                         cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data;
                         if (good && map) {
                             const r = o.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2, f = vw / lw;
                             const S = p => ({ x: p.x * f * s + ox, y: p.y * f * s + oy });
-                            poly = c4.map(S); const rc = S(map(0.5, 0.155)), wd = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y); ring = { x: rc.x, y: rc.y, r: wd * 0.12 };
+                            poly = c4.map(S); const rc = S(cupPt || map(0.5, 0.155)), wd = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y); ring = { x: rc.x, y: rc.y, r: wd * 0.12 };
                             ok = true;
                         }
                     }
@@ -2352,7 +2400,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'ref' ? ' on' : ''}" onclick="ccMode('ref')" ${cc.useStored ? 'disabled' : ''}>② Kartenfeld</button>`)
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`)) : '';
             if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>mittig oben</b> in den weißen Streifen stellen, nicht an Rand oder Balken.<br>• <b>Ganze Karte</b> im Bild, von oben, Tageslicht, kein Schatten auf den Balken.<br>• Den Rest erkennt die App selbst.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
-            else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok')) hint.innerHTML = cc.sampleRing ? '✓ Karte erkannt. Die Probe wird am <b>Mittelpunkt des Kreises</b> gemessen (grünes <b>P</b>, Mitte oben im weißen Streifen). Steht die Küvette woanders, tippe auf ihre Mitte.' : '✓ Karte und gefärbte Probe automatisch erkannt (grünes <b>P</b>). Stimmt die Stelle nicht, tippe die Probe selbst an.';
+            else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok')) hint.innerHTML = cc.sampleCup ? '✓ Karte und Küvette automatisch erkannt (grünes <b>P</b> = Mitte der Küvette). Stimmt die Stelle nicht, tippe auf die Küvettenmitte.' : cc.sampleRing ? '✓ Karte erkannt. Die Probe wird am <b>Mittelpunkt des Kreises</b> gemessen (grünes <b>P</b>, Mitte oben im weißen Streifen). Steht die Küvette woanders, tippe auf ihre Mitte.' : '✓ Karte und gefärbte Probe automatisch erkannt (grünes <b>P</b>). Stimmt die Stelle nicht, tippe die Probe selbst an.';
             else if (useCard && cc.auto === 'tapped') hint.innerHTML = 'Probe von dir gesetzt. Karte automatisch erkannt.';
             else if (useCard && cc.auto === 'nosample' && cc.mode === 'sample') hint.innerHTML = 'Karte erkannt, aber keine gefärbte Probe gefunden (klares Wasser oder Küvette nicht auf der Karte?). Tippe die <b>Probe</b> selbst an.';
             else if (useCard && cc.auto === 'badquad') hint.innerHTML = 'Die Karte wurde nicht sicher erkannt (Küvette oder Schatten verdecken Balken oder Ecken). Tippe bitte die 4 Ecken: <b>oben links, oben rechts, unten rechts, unten links</b>. Beim nächsten Foto die Küvette <b>mittig oben</b> in den weißen Streifen stellen.';

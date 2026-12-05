@@ -893,6 +893,21 @@
         .tile-u { font-size: 0.7rem; color: var(--text-muted); }
         .tile-s { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 0.64rem; font-weight: 600; color: var(--sc); }
         .tile-s i { width: 6px; height: 6px; border-radius: 50%; background: var(--sc); flex: none; }
+        .hbar { grid-column: 1 / -1; position: relative; padding: 14px 16px 12px; border-radius: 18px; cursor: pointer; background: linear-gradient(135deg, rgba(8, 40, 52, .85), rgba(6, 18, 30, .92)); border: 1px solid rgba(80, 220, 240, .38); box-shadow: 0 0 18px rgba(60, 210, 235, .16), inset 0 0 22px rgba(60, 210, 235, .06); overflow: hidden; }
+        .hbar::before { content: ''; position: absolute; left: 12%; right: 12%; top: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--hc, #5cc9de), transparent); opacity: .9; filter: blur(.5px); }
+        .hb-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+        .hb-t { font-size: .62rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(190, 235, 245, .7); }
+        .hb-st { font-size: 1.02rem; font-weight: 800; color: var(--hc, #5cc9de); text-shadow: 0 0 10px var(--hc, #5cc9de); margin-top: 2px; letter-spacing: .02em; }
+        .hb-num { font-size: 2.15rem; font-weight: 800; line-height: .95; color: #eafcff; text-shadow: 0 0 14px var(--hc, #5cc9de), 0 0 2px #fff; font-variant-numeric: tabular-nums; }
+        .hb-num small { font-size: .8rem; font-weight: 600; opacity: .55; margin-left: 3px; text-shadow: none; }
+        .hb-track { position: relative; height: 12px; margin-top: 12px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: visible; display: flex; }
+        .hb-z { height: 100%; opacity: .22; } .hb-z:first-child { border-radius: 999px 0 0 999px; } .hb-z:last-child { border-radius: 0 999px 999px 0; }
+        .hb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, #1fb7d6, var(--hc, #5cc9de)); box-shadow: 0 0 12px var(--hc, #5cc9de), 0 0 26px rgba(80, 220, 240, .35); transition: width 1s cubic-bezier(.2, .8, .2, 1); }
+        .hb-knob { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; left: 0; border-radius: 50%; background: #eafcff; border: 3px solid var(--hc, #5cc9de); box-shadow: 0 0 12px var(--hc, #5cc9de), 0 0 4px #fff; transition: left 1s cubic-bezier(.2, .8, .2, 1); }
+        .hb-scale { position: relative; height: 16px; margin-top: 7px; }
+        .hb-scale span { position: absolute; top: 0; transform: translateX(-50%); font-size: .58rem; font-weight: 600; color: rgba(190, 235, 245, .55); font-variant-numeric: tabular-nums; }
+        .hb-scale span::before { content: ''; position: absolute; left: 50%; top: -6px; width: 1px; height: 4px; background: rgba(190, 235, 245, .35); }
+        .hb-scale span:first-child { transform: none; } .hb-scale span:last-child { transform: translateX(-100%); }
         .hub-ring { display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .hub .health-ring { width: 100%; height: auto; aspect-ratio: 1 / 1; flex: none; }
         .hub .health-num b { font-size: 1.75rem; }
@@ -1837,6 +1852,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             sh.classList.add('open'); document.body.style.overflow = 'hidden';
         }
         function closeHealth() { const sh = document.getElementById('healthSheet'); if (sh) sh.classList.remove('open'); document.body.style.overflow = ''; }
+        function healthBarHtml(h) {
+            const ticks = [0, 35, 55, 75, 90, 100];
+            if (h.score === null) return `<div class="hbar" style="--hc:#5cc9de" onclick="navGo('input')" role="button" aria-label="Noch keine Messwerte, Messung eintragen"><div class="hb-top"><div><div class="hb-t">Beckengesundheit</div><div class="hb-st">Noch keine Messwerte</div></div><div class="hb-num">–</div></div><div class="hb-track"></div></div>`;
+            const m = healthMeta(h.score), col = m.color;
+            const zones = [[0, 35, '#ef6b7a'], [35, 55, '#f0955e'], [55, 75, '#e6c677'], [75, 90, '#a6dc8c'], [90, 100, '#4fd6a4']].map(z => `<div class="hb-z" style="width:${z[1] - z[0]}%;background:${z[2]}"></div>`).join('');
+            return `<div class="hbar" style="--hc:${col}" onclick="openHealth()" role="button" aria-label="Beckengesundheit ${h.score} von 100, Erklärung öffnen"><div class="hb-top"><div><div class="hb-t">Beckengesundheit</div><div class="hb-st">${m.label}</div></div><div class="hb-num">${h.score}<small>/100</small></div></div><div class="hb-track">${zones}<div class="hb-fill" id="hbFill" data-w="${h.score}"></div><div class="hb-knob" id="hbKnob" data-w="${h.score}"></div></div><div class="hb-scale">${ticks.map(t => `<span style="left:${t}%">${t}</span>`).join('')}</div></div>`;
+        }
         function healthRingHtml(h) {
             const R = 50, C = 2 * Math.PI * R;
             if (h.score === null) return `<div class="hub-ring" onclick="navGo('input')" role="button" aria-label="Noch keine Messwerte, Messung eintragen"><div class="health-ring" style="--hc:#5cc9de"><svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="${R}"/></svg><div class="health-num"><b>–</b><small>Gesundheit</small></div></div></div>`;
@@ -3270,9 +3292,9 @@ ${(k === 'iod' && lv && lv.parts) ? `<div class="rec-meta" style="margin-top:4px
                 const dt = lv ? pad2(new Date(lv.ts).getDate()) + '.' + pad2(new Date(lv.ts).getMonth() + 1) + '.' : '';
                 cells.push(`<button type="button" class="tile ${cls}" style="--pc:${paramColors[k] || ''}" onclick="openDetail('${k}')" aria-label="${escapeHtml(cfg.label)}: ${val} ${escapeHtml(cfg.unit || '')}, ${stl}"><span class="tile-n">${escapeHtml(cfg.label)}</span><span class="tile-v">${val}</span><span class="tile-u">${escapeHtml(cfg.unit || '\u00a0')}${dt ? ' · ' + dt : ''}</span>${(k === 'iod' && lv && lv.parts) ? `<span class="tile-p">${iodPartsText(lv.parts).replace(' · ', '<br>')}</span>` : ''}${sparkHtml(k)}<span class="tile-s"><i></i>${cls === 'ok' ? '' : stl}${deltaHtml(k, lv)}</span>${infoHtml(k, lv)}</button>`);
             });
-            cells.splice(Math.min(4, cells.length), 0, healthRingHtml(h));
+            cells.unshift(healthBarHtml(h));
             grid.innerHTML = cells.join('');
-            requestAnimationFrame(() => requestAnimationFrame(() => { const a = document.getElementById('healthArc'); if (a && a.dataset.len) a.setAttribute('stroke-dasharray', a.dataset.len); }));
+            requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('hbFill'), kn = document.getElementById('hbKnob'); if (f) f.style.width = f.dataset.w + '%'; if (kn) kn.style.left = kn.dataset.w + '%'; }));
             try { renderHealth(); } catch (e) { console.error(e); }
         }
 

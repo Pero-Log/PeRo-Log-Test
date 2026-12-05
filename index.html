@@ -218,6 +218,15 @@
         .param-card.ca { border-left-color: var(--color-ca); }
         .param-card.mg { border-left-color: var(--color-mg); }
         .param-card.no3 { border-left-color: var(--color-no3); }
+        .tile-p { display: block; font-size: .66rem; line-height: 1.25; opacity: .8; margin-top: 2px; color: var(--pc, #ddd); }
+        .iod-cap { display: flex; align-items: center; justify-content: space-between; font-size: .74rem; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin: 6px 0 4px; }
+        .split-box { margin: 10px 0 4px; }
+        .split-box .sp-l { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; display: block; }
+        .split-row { display: flex; gap: 8px; }
+        .split-t { flex: 1; text-align: center; border: 1px solid rgba(120,200,220,.35); border-radius: 12px; padding: 8px 4px; background: rgba(255,255,255,.03); color: #dff6ff; font-weight: 800; font-size: 1.05rem; cursor: pointer; line-height: 1.1; }
+        .split-t small { display: block; font-weight: 500; font-size: .66rem; opacity: .7; margin-top: 2px; }
+        .split-t.on { background: rgba(60,200,230,.22); border-color: #4fd6e8; box-shadow: 0 0 0 1px #4fd6e8 inset; }
+        .split-note { font-size: .78rem; opacity: .8; margin-top: 6px; }
         .param-card.po4 { border-left-color: var(--color-po4); }
         .param-card.iod { border-left-color: var(--color-iod); }
         .param-card.temp { border-left-color: var(--color-temp); }
@@ -1917,7 +1926,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             mg: [M('salifert', 'Salifert (Spritze)', { conv: 'syringe', inLabel: 'Spritze in ml', ph: 'z. B. 0,25' }), M('salifert_val', 'Salifert (Wert)'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker'), M('other', 'Sonstiges')],
             no3: [M('hanna', 'Hanna Checker'), M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('other', 'Sonstiges')],
             po4: [M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker (ppm)'), M('hanna_ppb', 'Hanna Checker (ppb)', { conv: 'ppb', inLabel: 'ppb Phosphor', ph: 'z. B. 14' }), M('nyos', 'NYOS'), M('other', 'Sonstiges')],
-            iod: [M('colombo', 'Colombo Marine Iodine (I₂)'), M('sal_iodide', 'Salifert Iodide'), M('sal_iodate', 'Salifert Iodate'), M('other', 'Sonstiges')],
+            iod: [M('colombo', 'Colombo Marine Iodine (I₂)'), M('salifert', 'Salifert (Iodide + Iodate)'), M('other', 'Sonstiges')],
             temp: [M('hanna', 'Hanna Checker'), M('sonde', 'Digitale Sonde'), M('thermostat', 'Manuelles Thermostat'), M('other', 'Sonstiges')],
             ph: [M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker'), M('other', 'Sonstiges')]
         };
@@ -1966,9 +1975,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         /* ===== Foto-Farbvergleich (ohne KI) ===== */
         const COLOR_DEC = { kh: 1, ca: 0, mg: 0, no3: 1, po4: 2, iod: 2 };
         /* Hinterlegte Farbkarten (aus Fotos ausgelesen, auf Papierweiß = 200 normiert). u/w = Position der Feldmitte relativ zur Karte (Rahmen = äußere Enden der schwarzen Balken). */
-        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}, "iod_sali": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [202, 193, 166]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 193, 146]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [193, 174, 95]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [180, 152, 48]}], "low": [], "bars": [0.269, 0.505, 0.739], "rn": {"high": "Reihe Iodide (obere Reihe)"}, "white": [0.5, 0.82]}, "iod_salt": {"high": [{"v": 0, "u": 0.141, "w": 0.381, "rgb": [176, 172, 175]}, {"v": 0.03, "u": 0.378, "w": 0.381, "rgb": [182, 189, 195]}, {"v": 0.06, "u": 0.613, "w": 0.381, "rgb": [179, 192, 193]}, {"v": 0.1, "u": 0.85, "w": 0.381, "rgb": [145, 173, 185]}], "low": [], "bars": [0.261, 0.495, 0.731], "rn": {"high": "Reihe Iodate (untere Reihe, Schrift steht auf dem Kopf)"}, "white": [0.5, 0.18]}, "iod_col": {"high": [{"v": 0, "u": 0.197, "w": 0.17, "rgb": [188, 93, 53]}, {"v": 0.02, "u": 0.197, "w": 0.319, "rgb": [190, 122, 52]}, {"v": 0.04, "u": 0.197, "w": 0.463, "rgb": [191, 132, 64]}, {"v": 0.06, "u": 0.197, "w": 0.607, "rgb": [197, 162, 98]}, {"v": 0.08, "u": 0.197, "w": 0.754, "rgb": [202, 180, 161]}, {"v": 0.1, "u": 0.197, "w": 0.905, "rgb": [209, 201, 186]}], "low": [], "nobars": true, "rn": {"high": "linke Farbbalken, von oben (0 mg/l) nach unten"}}};
+        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}, "iod_sali": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [202, 193, 166]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 193, 146]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [193, 174, 95]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [180, 152, 48]}], "low": [{"v": 0.1, "u": 0.15, "w": 0.619, "rgb": [145, 173, 185]}, {"v": 0.06, "u": 0.387, "w": 0.619, "rgb": [179, 192, 193]}, {"v": 0.03, "u": 0.622, "w": 0.619, "rgb": [182, 189, 195]}, {"v": 0, "u": 0.859, "w": 0.619, "rgb": [176, 172, 175]}], "bars": [0.269, 0.505, 0.739], "rn": {"high": "obere Reihe, Beschriftung \u201eIodide\u201c", "low": "untere Reihe, Beschriftung \u201eIodate\u201c (steht auf dem Kopf)"}, "white": [0.2, 0.82], "use": "high", "tip": "Iodide: Karte so legen, dass \u201eIodide\u201c oben links steht."}, "iod_salt": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [202, 193, 166]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 193, 146]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [193, 174, 95]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [180, 152, 48]}], "low": [{"v": 0.1, "u": 0.15, "w": 0.619, "rgb": [145, 173, 185]}, {"v": 0.06, "u": 0.387, "w": 0.619, "rgb": [179, 192, 193]}, {"v": 0.03, "u": 0.622, "w": 0.619, "rgb": [182, 189, 195]}, {"v": 0, "u": 0.859, "w": 0.619, "rgb": [176, 172, 175]}], "bars": [0.269, 0.505, 0.739], "rn": {"high": "obere Reihe, Beschriftung \u201eIodide\u201c", "low": "untere Reihe, Beschriftung \u201eIodate\u201c (steht auf dem Kopf)"}, "white": [0.2, 0.82], "use": "low", "tip": "Iodate: Karte so drehen, dass \u201eIodate\u201c oben steht (Schrift lesbar). Das macht die App selbst, du musst nur die richtige Reihe meinen."}, "iod_col": {"high": [{"v": 0, "u": 0.197, "w": 0.17, "rgb": [188, 93, 53]}, {"v": 0.02, "u": 0.197, "w": 0.319, "rgb": [190, 122, 52]}, {"v": 0.04, "u": 0.197, "w": 0.463, "rgb": [191, 132, 64]}, {"v": 0.06, "u": 0.197, "w": 0.607, "rgb": [197, 162, 98]}, {"v": 0.08, "u": 0.197, "w": 0.754, "rgb": [202, 180, 161]}, {"v": 0.1, "u": 0.197, "w": 0.905, "rgb": [209, 201, 186]}], "low": [], "nobars": true, "rn": {"high": "linke Farbbalken, von oben (0 mg/l) nach unten"}}};
         const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' }, iod_col: { name: 'Colombo Marine Iodine (I₂)' }, iod_sali: { name: 'Salifert Iodide' }, iod_salt: { name: 'Salifert Iodate' } };
-        const IOD_CIDS = [['iod_col', 'colombo', 'Colombo I₂'], ['iod_sali', 'sal_iodide', 'Salifert Iodide'], ['iod_salt', 'sal_iodate', 'Salifert Iodate']];
+        const IOD_CIDS = [['iod_col', 'colombo', 'Colombo I₂'], ['iod_sali', 'salifert', 'Salifert Iodide'], ['iod_salt', 'salifert', 'Salifert Iodate']];
         function ccN() { return ccPtList().length; }
         function ccRowTxt(row) { return (cc.card && cc.card.rn && cc.card.rn[row]) || (row === 'high' ? 'Reihe mit den kräftigeren Farben' : 'Reihe mit den helleren Farben'); }
         function ccPickCard(cid) { if (!cc) return; const orig = cc.orig, k = cc.k; openColor(k, cid); if (orig) ccSetImage(orig, null); }
@@ -2042,13 +2051,70 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             return g;
         }
         /* 1) Karte automatisch finden: größte „Leiter“ aus schwarzen Balken */
+        /* Kartensuche über die Balken-Struktur (schwarze Außenbalken + Mittelkreuz) – unabhängig vom Hintergrund */
+        function ccTplQuad(srcCv, maxW) {
+            const sc = Math.min(1, 220 / Math.max(srcCv.width, srcCv.height)), w = Math.max(40, Math.round(srcCv.width * sc)), h = Math.max(40, Math.round(srcCv.height * sc));
+            const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(srcCv, 0, 0, w, h);
+            const d = g.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n);
+            for (let i = 0; i < n; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+            let D = new Float32Array(n), B = new Float32Array(n);
+            for (let i = 0; i < n; i++) { D[i] = Math.max(0, Math.min(1, (95 - L[i]) / 45)); B[i] = Math.max(0, Math.min(1, (L[i] - 130) / 50)); }
+            const bl = A => { const o = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a += A[(y + dy) * w + x + dx]; o[y * w + x] = a / 9; } return o; };
+            D = bl(D);
+            const bars = [], cent = [], whites = [], bu = cc.card.bars || [0.256, 0.497, 0.738];
+            bu.forEach(u => { for (let k = 0; k <= 10; k++) bars.push([u, 0.38 + k * 0.03]); });
+            for (let k = 0; k <= 26; k++) bars.push([0.08 + k * 0.032, 0.501]);
+            const outer = []; for (let k = 0; k <= 9; k++) { outer.push([0.022, 0.05 + k * 0.1]); outer.push([0.978, 0.05 + k * 0.1]); }
+            ['high', 'low'].forEach(r => cc.card[r].forEach(q => cent.push([q.u, q.w])));
+            for (let a = 0.1; a <= 0.9; a += 0.1) { whites.push([a, 0.12]); whites.push([a, 0.24]); whites.push([a, 0.78]); whites.push([a, 0.88]); }
+            const at = (A, x, y) => { x = Math.round(x); y = Math.round(y); return (x < 0 || y < 0 || x >= w || y >= h) ? 0 : A[y * w + x]; };
+            const ASP = 1.12; let best = { s: -9 };
+            const score = (cx, cy, W, th) => {
+                const H = W / ASP, co = Math.cos(th), si = Math.sin(th), P = (u, v) => { const X = (u - 0.5) * W, Y = (v - 0.5) * H; return [cx + X * co - Y * si, cy + X * si + Y * co]; };
+                let a = 0, o = 0, b = 0, c = 0;
+                for (const p of bars) { const q = P(p[0], p[1]); a += at(D, q[0], q[1]); }
+                a /= bars.length; if (a < 0.3) return -9;
+                for (const p of outer) { const q = P(p[0], p[1]); o += at(D, q[0], q[1]); }
+                o /= outer.length; if (o < 0.3) return -9;
+                for (const p of cent) { const q = P(p[0], p[1]); b += at(D, q[0], q[1]); }
+                for (const p of whites) { const q = P(p[0], p[1]); c += at(B, q[0], q[1]); }
+                return 0.5 * a + 0.5 * o - 0.6 * b / cent.length + 0.8 * c / whites.length;
+            };
+            const angs = []; for (let a = -16; a <= 16; a += 4) angs.push(a); for (let a = 74; a <= 106; a += 4) angs.push(a);
+            for (let cw = 0.22; cw <= 1.02; cw *= 1.1) {
+                const W = cw * Math.max(w, h * ASP), st = Math.max(2, W / 10);
+                for (const ad of angs) {
+                    const th = ad * Math.PI / 180;
+                    for (let cy = -0.1 * h; cy <= 1.1 * h; cy += st) for (let cx = -0.1 * w; cx <= 1.1 * w; cx += st) {
+                        const s = score(cx, cy, W, th); if (s > best.s) best = { s, cx, cy, W, th };
+                    }
+                }
+            }
+            if (best.s > -9) { /* Feinsuche um das beste Ergebnis */
+                let st = Math.max(2, best.W / 10);
+                for (let it = 0; it < 6; it++) {
+                    let imp = true;
+                    while (imp) { imp = false;
+                        for (const [dx, dy, dw, dt] of [[1, 0, 0, 0], [-1, 0, 0, 0], [0, 1, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, -1, 0], [0, 0, 0, 1], [0, 0, 0, -1]]) {
+                            const c = { cx: best.cx + dx * st, cy: best.cy + dy * st, W: best.W * (1 + dw * 0.04 * st / 4), th: best.th + dt * 0.02 * st / 4 }, s = score(c.cx, c.cy, c.W, c.th);
+                            if (s > best.s + 1e-4) { best = { s, ...c }; imp = true; }
+                        }
+                    }
+                    st /= 2;
+                }
+            }
+            best.H = best.W / ASP;
+            if (best.s < 0.3) return null;
+            const co = Math.cos(best.th), si = Math.sin(best.th), P = (u, v) => { const X = (u - 0.5) * best.W, Y = (v - 0.5) * best.H; return { x: (best.cx + X * co - Y * si) / sc, y: (best.cy + X * si + Y * co) / sc }; };
+            return [P(0, 0), P(1, 0), P(1, 1), P(0, 1)];
+        }
         function ccAutoQuad(srcCv, maxW) {
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
             const scales = maxW >= 480 ? [maxW, 900] : [maxW];
             for (const mw of scales) {
                 if (best && best.cost < 12) break;
-                for (const T of ['b50', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60, 'paper', 'rect', 'rectn', 'papern']) {
-                    let q = null; try { q = (typeof T === 'string' && T[0] === 'b') ? ccBarsQuad(srcCv, mw, +T.slice(1)) : (T === 'paper') ? ccPaperQuad(srcCv, mw) : (T === 'papern') ? ccPaperQuad(srcCv, mw, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, mw, T) : ccQuadFromCanvas(srcCv, mw, T); } catch (e) { q = null; }
+                for (const T of ['b50', 'tpl', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60, 'paper', 'rect', 'rectn', 'papern']) {
+                    let q = null; try { q = (T === 'tpl') ? ccTplQuad(srcCv, mw) : (typeof T === 'string' && T[0] === 'b') ? ccBarsQuad(srcCv, mw, +T.slice(1)) : (T === 'paper') ? ccPaperQuad(srcCv, mw) : (T === 'papern') ? ccPaperQuad(srcCv, mw, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, mw, T) : ccQuadFromCanvas(srcCv, mw, T); } catch (e) { q = null; }
                     if (!q) continue;
                     const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
                     if (!best || cost < best.cost) best = { q, cost };
@@ -2581,7 +2647,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 + `<button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">${useCard ? 'Probe antippen' : '① Probe'}</button>`
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'ref' ? ' on' : ''}" onclick="ccMode('ref')" ${cc.useStored ? 'disabled' : ''}>② Kartenfeld</button>`)
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`)) : '';
-            if (!has && cc.card && cc.card.nobars) hint.innerHTML = '<div><b>So gelingt das Foto:</b><br>• Küvette <b>direkt neben oder vor die Farbfelder</b> halten, ganze Karte im Bild, von vorn.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz).<br>• Dann tippst du Schritt für Schritt: ' + ccN() + ' Farbfelder, Weißabgleich und die Mitte der Küvette (mit Lupe zum Verschieben).</div>';
+            if (!has && cc.card && cc.card.use) hint.innerHTML = '<div><b>So liest du Salifert Jod ab (wie im Beispielfoto):</b><br>• Küvette <b>von der Seite</b> betrachten (nicht von oben hineinsehen) und <b>vor den weißen Streifen</b> der Karte halten.<br>• Karte so drehen, dass der gesuchte Name oben steht: <b>„' + (cc.card.use === 'high' ? 'Iodide' : 'Iodate') + '“</b>. Die andere Reihe ignorierst du.<br>• <b>Ganze Karte</b> im Bild, gutes gleichmäßiges Licht, kein Blitz.<br>• Danach prüfst du die automatisch gesetzten Punkte und tippst die <b>Mitte der Flüssigkeit</b> in der Küvette.</div>';
+            else if (!has && cc.card && cc.card.nobars) hint.innerHTML = '<div><b>So gelingt das Foto:</b><br>• Küvette <b>direkt neben oder vor die Farbfelder</b> halten, ganze Karte im Bild, von vorn.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz).<br>• Dann tippst du Schritt für Schritt: ' + ccN() + ' Farbfelder, Weißabgleich und die Mitte der Küvette (mit Lupe zum Verschieben).</div>';
             else if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach prüfst du die automatisch gesetzten Punkte (Farbfelder, Weißabgleich) und tippst die Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
             else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${ccRowTxt(st.row)}). Schritt ${cc.ptTaps.length + 1} von ${ccN()}.` : ''; }
             else if (cc.pointMode && cc.mode === 'white') hint.innerHTML = 'Jetzt <b>Weißabgleich</b>: tippe auf eine <b>weiße Stelle der Karte</b> (nicht im Schatten, nicht auf der Küvette).';
@@ -2638,8 +2705,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let list, sLab = cc.sample ? ccLab(ccNorm(cc.sample.rgb)) : null, note = '';
             if (ccUsesCard()) {
                 const pts = cc.pointMode ? ccTapPts() : (cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null);
-                if (pts) list = ccRamp(pts.map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) })));
-                else { list = ccRamp(['low', 'high'].flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: ccLab(r.rgb) })))); note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).'; }
+                const useRow = cc.card.use || null;
+                if (pts) list = ccRamp(pts.filter(q => !useRow || q.row === useRow).map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) })));
+                else { list = ccRamp(['low', 'high'].filter(row => !useRow || row === useRow).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: ccLab(r.rgb) })))); note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).'; }
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
             } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
             if (!cc.sample || list.length < 2) { box.style.display = 'none'; return; }
@@ -2664,11 +2732,37 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccTake() {
             if (cc.res === null) return;
             const inp = document.getElementById('val_' + cc.k);
-            if (cc.k === 'iod') { const hit = IOD_CIDS.find(x => x[0] === cc.cid), sel = document.getElementById('meth_iod'); if (hit && sel) { sel.value = hit[1]; methodMemory.iod = hit[1]; saveMethodMemory(); } }
-            if (inp) { inp.value = String(cc.res); onRawInput(cc.k); inp.dispatchEvent(new Event('input', { bubbles: true })); }
+            let tgt = inp;
+            if (cc.k === 'iod') { const hit = IOD_CIDS.find(x => x[0] === cc.cid); if (hit) { methodMemory.iod = hit[1]; saveMethodMemory(); { const sl = document.getElementById('meth_iod'); if (sl) sl.value = hit[1]; } renderValueFields(); tgt = document.getElementById(cc.cid === 'iod_salt' ? 'val_iod2' : 'val_iod'); } }
+            const inp2 = tgt; if (inp2) { inp2.value = String(cc.res); onRawInput(cc.k); inp2.dispatchEvent(new Event('input', { bubbles: true })); }
             ccClose();
         }
 
+        function iodRead(a, b, dateIso) {
+            const num = x => { const n = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isFinite(n) ? n : null; };
+            let i = num(a), t = num(b), ci = false, ca = false;
+            if (i === null && t === null) return { total: null, parts: null };
+            if ((i !== null && i < 0) || (t !== null && t < 0)) return { err: 'Werte dürfen nicht negativ sein.' };
+            const ref = dateIso ? new Date(dateIso + 'T23:59:59').getTime() : Date.now();
+            const carry = key => { let best = null; records.forEach(r => { if (r.parts && r.parts[key] != null) { const ts = recTs(r); if (!isNaN(ts) && ts <= ref && ref - ts <= 7 * 864e5 && (!best || ts > best.ts)) best = { ts, v: r.parts[key] }; } }); return best ? best.v : null; };
+            if (i === null) { const c = carry('i'); if (c !== null) { i = c; ci = true; } }
+            if (t === null) { const c = carry('a'); if (c !== null) { t = c; ca = true; } }
+            const total = Math.round(((i || 0) + (t || 0)) * 1000) / 1000;
+            return { total, parts: { i, a: t, ci, ca } };
+        }
+        function iodPartsText(parts) { if (!parts) return ''; const f = x => x === null || x === undefined ? '–' : fmtNum(x); return `Iodide ${f(parts.i)}${parts.ci ? '*' : ''} · Iodate ${f(parts.a)}${parts.ca ? '*' : ''}`; }
+        function dSal() { return (methodMemory.iod || METHODS.iod[0].id) === 'salifert'; }
+        function iodSalSel() { const m = document.getElementById('meth_iod'); return m ? m.value === 'salifert' : (methodMemory.iod === 'salifert'); }
+        function iodPrev() {
+            const prev = document.getElementById('prev_iod'); if (!prev) return;
+            if (!iodSalSel()) return;
+            const a = document.getElementById('val_iod'), b = document.getElementById('val_iod2');
+            if (!a || !b || (a.value === '' && b.value === '')) { prev.textContent = 'Iodide und Iodate eintragen, die Summe ist der Jodwert.'; prev.classList.remove('err'); return; }
+            const r = iodRead(a.value, b.value, (document.getElementById('testDate') || {}).value);
+            if (r.err) { prev.textContent = r.err; prev.classList.add('err'); return; }
+            prev.classList.remove('err');
+            prev.textContent = `Gesamt-Jod: ${fmtNum(r.total)} mg/l (Iodide + Iodate)${(r.parts && (r.parts.ci || r.parts.ca)) ? ' · * = letzter Wert der letzten 7 Tage' : ''}`;
+        }
         function renderValueFields() {
             const box = document.getElementById('valueFields');
             if (!box) return;
@@ -2679,7 +2773,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const i = document.getElementById('val_' + k), m = document.getElementById('meth_' + k);
                 if (i) keep[k] = { raw: i.value, m: m ? m.value : null };
             });
-            { const st = document.getElementById('saltemp'); if (st) keep.saltemp = st.value; }
+            { const st = document.getElementById('saltemp'); if (st) keep.saltemp = st.value; const i2 = document.getElementById('val_iod2'); if (i2) keep.iod2 = i2.value; }
             const field = k => {
                 const cfg = thresholds[k];
                 const mid = (keep[k] && keep[k].m) || methodMemory[k] || METHODS[k][0].id;
@@ -2687,10 +2781,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const opts = METHODS[k].map(x => `<option value="${x.id}"${x.id === m.id ? ' selected' : ''}>${x.label}</option>`).join('');
                 const ph = heim && m.ph ? m.ph : { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
                 const lbl = `${cfg.label}${cfg.unit ? ' (' + cfg.unit + ')' : ''}`;
+                const iodSal = heim && k === 'iod' && m.id === 'salifert';
+                const capA = iodSal ? `<div class="iod-cap"><span>Iodide</span><button type="button" class="vt-cam" onclick="openColor('iod','iod_sali')" aria-label="Foto Iodide" title="Foto Iodide">📷</button></div>` : '';
+                const capB = iodSal ? `<div class="iod-cap"><span>Iodate</span><button type="button" class="vt-cam" onclick="openColor('iod','iod_salt')" aria-label="Foto Iodate" title="Foto Iodate">📷</button></div><input type="number" step="any" inputmode="decimal" id="val_iod2" class="input-styled vt-in" placeholder="Iodate z. B. 0,05" value="${keep.iod2 || ''}" oninput="onRawInput('iod')">` : '';
                 return `<div class="form-group vt">
-                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && (CARD_DEFS[k] || k === 'iod')) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
+                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && !(k === 'iod' && m.id === 'salifert') && (CARD_DEFS[k] || k === 'iod')) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
                     ${heim ? `<select id="meth_${k}" class="input-styled meth-sel" onchange="onMethodChange('${k}')" aria-label="Messmethode ${cfg.label}">${opts}</select>` : ''}
-                    <input type="number" step="any" inputmode="decimal" id="val_${k}" class="input-styled vt-in" placeholder="${ph}" value="${keep[k] ? keep[k].raw : ''}" oninput="onRawInput('${k}')">
+                    ${capA}<input type="number" step="any" inputmode="decimal" id="val_${k}" class="input-styled vt-in" placeholder="${iodSal ? 'Iodide z. B. 0,01' : ph}" value="${keep[k] ? keep[k].raw : ''}" oninput="onRawInput('${k}')">${capB}
                     ${(heim && m.conv === 'denst') ? `<input type="number" step="any" inputmode="decimal" id="saltemp" class="input-styled" style="margin-top:6px;" placeholder="Wassertemperatur °C (leer = Temperaturfeld/25)" value="${keep.saltemp || ''}" oninput="onRawInput('sal')">` : ''}
                     <div class="val-prev" id="prev_${k}"></div>
                 </div>`;
@@ -2703,10 +2800,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             methodMemory[k] = mid; saveMethodMemory();
             const m = methodOf(k, mid), inp = document.getElementById('val_' + k);
             inp.placeholder = m.ph || { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
-            if (k === 'sal') { renderValueFields(); return; }
+            if (k === 'sal' || k === 'iod') { renderValueFields(); return; }
             onRawInput(k);
         }
         function onRawInput(k) {
+            if (k === 'iod' && iodSalSel()) { iodPrev(); return; }
             const prev = document.getElementById('prev_' + k), sel = document.getElementById('meth_' + k), inp = document.getElementById('val_' + k);
             if (!prev) return;
             if (!sel) { prev.textContent = ''; return; }
@@ -2919,6 +3017,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         const DEF_PH = { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' };
         function detailNewPrev() {
             const k = detailK, sel = document.getElementById('dn_m'), inp = document.getElementById('dn_v'), prev = document.getElementById('dn_p');
+            if (k === 'iod' && sel.value === 'salifert') { const b = document.getElementById('dn_v2'), r = iodRead(inp.value, b ? b.value : '', (document.getElementById('dn_d') || {}).value); prev.classList.remove('err'); if (r.err) { prev.textContent = r.err; prev.classList.add('err'); } else prev.textContent = r.total === null ? 'Iodide und Iodate eintragen, die Summe ist der Jodwert.' : `Gesamt-Jod: ${fmtNum(r.total)} mg/l (Iodide + Iodate)${(r.parts && (r.parts.ci || r.parts.ca)) ? ' · * = letzter Wert der letzten 7 Tage' : ''}`; return; }
             const m = methodOf(k, sel.value);
             inp.placeholder = m.ph || DEF_PH[k];
             prev.classList.remove('err');
@@ -2928,10 +3027,21 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (c.error) { prev.textContent = c.error; prev.classList.add('err'); return; }
             prev.textContent = `${m.inLabel}: ${inp.value}${c.temp !== undefined ? ' bei ' + fmtNum(c.temp) + ' °C' : ''} = ${fmtNum(c.value)} ${thresholds[k].unit}`;
         }
-        function detailNewMethod() { methodMemory[detailK] = document.getElementById('dn_m').value; saveMethodMemory(); const st = document.getElementById('dn_stw'); if (st) st.style.display = methodOf(detailK, document.getElementById('dn_m').value).conv === 'denst' ? 'block' : 'none'; detailNewPrev(); }
+        function detailNewMethod() { methodMemory[detailK] = document.getElementById('dn_m').value; saveMethodMemory(); if (detailK === 'iod') { renderDetail(); return; } const st = document.getElementById('dn_stw'); if (st) st.style.display = methodOf(detailK, document.getElementById('dn_m').value).conv === 'denst' ? 'block' : 'none'; detailNewPrev(); }
         function detailNewSave() {
             const k = detailK, mid = document.getElementById('dn_m').value, rv = document.getElementById('dn_v').value;
             const dt = document.getElementById('dn_d').value, tm = document.getElementById('dn_t').value;
+            if (k === 'iod' && mid === 'salifert') {
+                const b = document.getElementById('dn_v2'), r = iodRead(rv, b ? b.value : '', dt);
+                if (r.err) { alert('Jod: ' + r.err); return; }
+                if (r.total === null) { alert('Bitte Iodide und/oder Iodate eingeben.'); return; }
+                if (!dt) { alert('Bitte ein Datum angeben.'); return; }
+                const values = {}; Object.keys(thresholds).forEach(x => { values[x] = null; }); values.iod = String(r.total);
+                records.push({ id: Date.now(), date: dt, time: tm || '', type: 'Heimtest', procedure: 'Salifert Iodide + Iodate', icpUrl: '', note: '', values, methods: { iod: 'Salifert Iodide + Iodate' }, parts: r.parts });
+                methodMemory.iod = 'salifert'; saveMethodMemory();
+                detailMsg = `✅ Jod ${fmtNum(r.total)} mg/l eingetragen.`;
+                persistRecords(); renderDetail(); return;
+            }
             if (rv === '') { alert('Bitte einen Wert eingeben.'); return; }
             if (!dt) { alert('Bitte ein Datum angeben.'); return; }
             const c = convertRaw(k, mid, rv, methodOf(k, mid).conv === 'denst' ? salTemp('dn_st') : undefined);
@@ -2973,7 +3083,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (detailEdit === r.id) {
                     return `<div class="rem-row" style="flex-wrap:wrap;gap:6px;"><input type="date" id="de_d" class="input-styled" value="${r.date}" style="flex:1 1 120px;"><input type="time" id="de_t" class="input-styled" value="${r.time || ''}" style="flex:1 1 90px;"><input type="number" step="any" inputmode="decimal" id="de_v" class="input-styled" value="${r.values[k]}" style="flex:1 1 90px;"><button type="button" class="btn-note save" onclick="detailEditSave(${r.id})">Speichern</button><button type="button" class="btn-note" onclick="detailEdit=null;renderDetail()">Abbrechen</button></div>`;
                 }
-                const m = r.methods && r.methods[k] ? ` · ${escapeHtml(r.methods[k])}` : (r.procedure && r.type !== 'Heimtest' ? ` · ${escapeHtml(r.procedure)}` : '');
+                const m = (r.methods && r.methods[k] ? ` · ${escapeHtml(r.methods[k])}` : (r.procedure && r.type !== 'Heimtest' ? ` · ${escapeHtml(r.procedure)}` : '')) + (k === 'iod' && r.parts ? `<br>${iodPartsText(r.parts)}` : '');
                 return `<div class="rem-row" style="justify-content:space-between;gap:8px;"><span><b>${fmtNum(parseFloat(r.values[k]))}${unit}</b><br><span class="rec-meta">${d}${r.time ? ' ' + r.time : ''}${m}</span></span><span style="white-space:nowrap;"><button type="button" class="thr-link" onclick="detailEditStart(${r.id})" aria-label="Bearbeiten">✏️ ändern</button> <button type="button" class="thr-link" onclick="detailDelete(${r.id})" aria-label="Löschen">🗑</button></span></div>`;
             }).join('') || '<div class="rec-meta">Noch keine Messung.</div>';
             const thrInline = k === 'sal' ? `<div class="rec-meta">Sollbereich: ${fmtNum(e.minOpt)}–${fmtNum(e.maxOpt)}${unit} (Einheit psu/Dichte unter „Sollwerte“ umstellbar)</div>`
@@ -2984,11 +3094,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     <button type="button" class="btn-note" onclick="closeDetail()" aria-label="Schließen">✕ Schließen</button>
                 </div>
                 <div style="font-size:2rem;font-weight:800;color:${st ? st.color : '#fff'};">${lv ? fmtNum(lv.v) : '–'}<span style="font-size:1rem;color:var(--text-muted);">${unit}</span> ${st && st.label ? `<span class="status-badge ${st.badge}" style="vertical-align:middle;">${st.label}</span>` : ''}</div>
-<div style="height:12px"></div>
+${(k === 'iod' && lv && lv.parts) ? `<div class="rec-meta" style="margin-top:4px">${iodPartsText(lv.parts)} mg/l</div>` : ''}<div style="height:12px"></div>
                 ${detailInfoHtml(k)}
                 <div class="detail-h">Neue Messung eintragen</div>
                 <div class="form-group"><select id="dn_m" class="input-styled meth-sel" onchange="detailNewMethod()">${METHODS[k].map(x => `<option value="${x.id}"${x.id === methodOf(k, methodMemory[k] || METHODS[k][0].id).id ? ' selected' : ''}>${x.label}</option>`).join('')}</select></div>
-                <div class="form-group"><input type="number" step="any" inputmode="decimal" id="dn_v" class="input-styled" placeholder="${methodOf(k, methodMemory[k] || METHODS[k][0].id).ph || DEF_PH[k]}" oninput="detailNewPrev()"><div id="dn_stw" style="display:${methodOf(k, methodMemory[k] || METHODS[k][0].id).conv === 'denst' ? 'block' : 'none'};margin-top:6px;"><input type="number" step="any" inputmode="decimal" id="dn_st" class="input-styled" placeholder="Wassertemperatur °C (leer = 25)" oninput="detailNewPrev()"></div><div class="val-prev" id="dn_p"></div></div>
+                <div class="form-group">${(k === 'iod' && dSal()) ? '<div class="iod-cap"><span>Iodide</span></div>' : ''}<input type="number" step="any" inputmode="decimal" id="dn_v" class="input-styled" placeholder="${(k === 'iod' && dSal()) ? 'Iodide z. B. 0,01' : (methodOf(k, methodMemory[k] || METHODS[k][0].id).ph || DEF_PH[k])}" oninput="detailNewPrev()">${(k === 'iod' && dSal()) ? '<div class="iod-cap"><span>Iodate</span></div><input type="number" step="any" inputmode="decimal" id="dn_v2" class="input-styled" placeholder="Iodate z. B. 0,05" oninput="detailNewPrev()">' : ''}<div id="dn_stw" style="display:${methodOf(k, methodMemory[k] || METHODS[k][0].id).conv === 'denst' ? 'block' : 'none'};margin-top:6px;"><input type="number" step="any" inputmode="decimal" id="dn_st" class="input-styled" placeholder="Wassertemperatur °C (leer = 25)" oninput="detailNewPrev()"></div><div class="val-prev" id="dn_p"></div></div>
                 <div class="form-row-grid"><div class="form-group"><input type="date" id="dn_d" class="input-styled" value="${isoToday()}"></div><div class="form-group"><input type="time" id="dn_t" class="input-styled" value="${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}"></div></div>
                 <button type="button" class="btn-submit" onclick="detailNewSave()">💾 Eintragen</button>
                 ${detailMsg ? `<div class="rec-meta" style="color:var(--status-green);margin-top:6px;">${detailMsg}</div>` : ''}
@@ -3004,10 +3114,17 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function saveRecord(e) {
             e.preventDefault();
             const heim = currentRecordType === 'Heimtest';
-            const values = {}, raw = {}, methods = {};
+            const values = {}, raw = {}, methods = {}; let iodParts = null;
             for (const k of Object.keys(thresholds)) {
                 const inp = document.getElementById('val_' + k);
                 const rv = inp.value;
+                if (heim && k === 'iod' && iodSalSel()) {
+                    const i2 = document.getElementById('val_iod2'), r = iodRead(rv, i2 ? i2.value : '', document.getElementById('testDate').value);
+                    if (r.err) { alert('Jod: ' + r.err); inp.focus(); return; }
+                    values.iod = r.total === null ? null : String(r.total);
+                    if (r.total !== null) { methods.iod = 'Salifert Iodide + Iodate'; iodParts = r.parts; methodMemory.iod = 'salifert'; }
+                    continue;
+                }
                 if (rv === '') { values[k] = null; continue; }
                 if (heim) {
                     const mid = document.getElementById('meth_' + k).value;
@@ -3032,7 +3149,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 note: document.getElementById('testNote').value.trim(),
                 values: values
             };
-            if (heim) { record.methods = methods; if (Object.keys(raw).length) record.raw = raw; }
+            if (heim) { record.methods = methods; if (Object.keys(raw).length) record.raw = raw; if (iodParts) record.parts = iodParts; }
 
             records.push(record);
             // Sort records chronologically
@@ -3151,7 +3268,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const cls = !vs ? 'none' : vs.lvl === 0 ? 'ok' : vs.lvl === 1 ? 'warn' : 'crit';
                 const val = lv ? String(lv.v) : '–', stl = vs ? lvlLabel(vs.lvl) : 'Keine Daten';
                 const dt = lv ? pad2(new Date(lv.ts).getDate()) + '.' + pad2(new Date(lv.ts).getMonth() + 1) + '.' : '';
-                cells.push(`<button type="button" class="tile ${cls}" style="--pc:${paramColors[k] || ''}" onclick="openDetail('${k}')" aria-label="${escapeHtml(cfg.label)}: ${val} ${escapeHtml(cfg.unit || '')}, ${stl}"><span class="tile-n">${escapeHtml(cfg.label)}</span><span class="tile-v">${val}</span><span class="tile-u">${escapeHtml(cfg.unit || '\u00a0')}${dt ? ' · ' + dt : ''}</span>${sparkHtml(k)}<span class="tile-s"><i></i>${cls === 'ok' ? '' : stl}${deltaHtml(k, lv)}</span>${infoHtml(k, lv)}</button>`);
+                cells.push(`<button type="button" class="tile ${cls}" style="--pc:${paramColors[k] || ''}" onclick="openDetail('${k}')" aria-label="${escapeHtml(cfg.label)}: ${val} ${escapeHtml(cfg.unit || '')}, ${stl}"><span class="tile-n">${escapeHtml(cfg.label)}</span><span class="tile-v">${val}</span><span class="tile-u">${escapeHtml(cfg.unit || '\u00a0')}${dt ? ' · ' + dt : ''}</span>${(k === 'iod' && lv && lv.parts) ? `<span class="tile-p">${iodPartsText(lv.parts).replace(' · ', '<br>')}</span>` : ''}${sparkHtml(k)}<span class="tile-s"><i></i>${cls === 'ok' ? '' : stl}${deltaHtml(k, lv)}</span>${infoHtml(k, lv)}</button>`);
             });
             cells.splice(Math.min(4, cells.length), 0, healthRingHtml(h));
             grid.innerHTML = cells.join('');
@@ -4141,7 +4258,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (r.values && r.values[k] !== null && r.values[k] !== undefined && r.values[k] !== '') {
                     const ts = recTs(r);
                     const v = parseFloat(r.values[k]);
-                    if (!isNaN(v) && !isNaN(ts) && (!best || ts > best.ts)) best = { v, ts, date: r.date, time: r.time };
+                    if (!isNaN(v) && !isNaN(ts) && (!best || ts > best.ts)) best = { v, ts, date: r.date, time: r.time, parts: r.parts || null };
                 }
             });
             return best;
@@ -4181,7 +4298,14 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (!p || !p.name || !(p.effect > 0) || !(V > 0)) return null;
             const amount = p.amount > 0 ? p.amount : 1;
             const per = p.per > 0 ? p.per : 100;
-            return { amount: Math.abs(delta) / p.effect * (V / per) * amount, unit: p.unit || 'ml', name: p.name };
+            const parts = p.split >= 2 ? Math.min(3, Math.round(p.split)) : 1;
+            return { amount: Math.abs(delta) / p.effect * (V / per) * amount, unit: p.unit || 'ml', name: p.name, parts };
+        }
+        function splitSuffix(d) { return d && d.parts > 1 ? ` (verteilt auf ${d.parts} Gaben à ${fmtDose(d.amount / d.parts)} ${d.unit}, mit Abstand von mindestens einem Tag)` : ''; }
+        function setSplit(slot, n) { setProduct(slot, 'split', n); renderProductSettings(); if (typeof renderRecommendations === 'function') renderRecommendations(); }
+        function splitTilesHtml(slot, p) {
+            const cur = p.split >= 2 ? Math.min(3, Math.round(p.split)) : 1;
+            return `<div class="split-box"><span class="sp-l">Einmal-Gabe aufteilen auf</span><div class="split-row" role="group" aria-label="Anzahl Gaben">${[1, 2, 3].map(n => `<button type="button" class="split-t${n === cur ? ' on' : ''}" onclick="setSplit('${slot}',${n})">${n}<small>${n === 1 ? 'Gabe' : 'Gaben'}</small></button>`).join('')}</div>${cur > 1 ? `<div class="split-note">Die Menge wird auf ${cur} Gaben verteilt, jeweils mit Abstand (z. B. an aufeinanderfolgenden Tagen) und Nachmessen dazwischen.</div>` : ''}</div>`;
         }
 
         function buildPlan(k, v, dir) {
@@ -4209,7 +4333,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const V = appSettings.volume;
             let t = `Schritt ${i + 1}: ${fmtNum(s.from)} → ${fmtNum(s.to)} ${cfg.unit} (${s.delta > 0 ? '+' : '−'}${fmtNum(Math.abs(s.delta))})`;
             const d = doseFor(k, s.delta);
-            if (d) t += ` – ca. ${fmtDose(d.amount)} ${d.unit} ${d.name}`;
+            if (d) t += ` – ca. ${fmtDose(d.amount)} ${d.unit} ${d.name}${splitSuffix(d)}`;
             if (V > 0 && s.delta < 0 && k === 'sal') {
                 t += ` – oder ca. ${fmtDose(V * (1 - s.to / s.from))} Liter Salzwasser gegen Osmosewasser tauschen`;
             }
@@ -4223,7 +4347,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function actionLine(k, s) {
             const cfg = thresholds[k];
             const d = doseFor(k, s.delta);
-            return `${cfg.label} ${s.delta > 0 ? '+' : '−'}${fmtNum(Math.abs(s.delta))} ${cfg.unit}${d ? ' – ' + fmtDose(d.amount) + ' ' + d.unit + ' ' + d.name : ''}`;
+            return `${cfg.label} ${s.delta > 0 ? '+' : '−'}${fmtNum(Math.abs(s.delta))} ${cfg.unit}${d ? ' – ' + fmtDose(d.amount) + ' ' + d.unit + ' ' + d.name + splitSuffix(d) : ''}`;
         }
 
         function trendText(k) {
@@ -4846,6 +4970,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             return `<div class="gt-row">${dateT}
                 <label class="gt"><span class="gt-l">Ist <em>${cfg.unit}</em></span><span class="gt-v"><input type="number" step="any" inputmode="decimal" id="cc_${slot}" value="${lv ? r3(lv.v) : ''}" placeholder="–" aria-label="Ist-Wert" oninput="calcShow('${slot}')"></span></label>
                 <label class="gt"><span class="gt-l">Ziel <em>${cfg.unit}</em></span><span class="gt-v"><input type="number" step="any" inputmode="decimal" id="ct_${slot}" value="${r3(tgt)}" placeholder="–" aria-label="Zielwert" oninput="calcShow('${slot}')" onchange="setZiel('${k}', this.value)"></span></label></div>
+                ${splitTilesHtml(slot, p)}
                 <div class="gt-res"><div class="calc-res" id="cr_${slot}"></div><button type="button" class="btn-note save" onclick="calcApply('${slot}')">↓ Übernehmen</button></div>`;
         }
         function saltDoseCalc(dir) {
@@ -4908,7 +5033,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function calcText(slot, delta) {
             const p = appSettings.products[slot] || {}, r = calcDose(slot, delta);
-            return r === null ? '–' : `<b>${fmtNum(Math.round(r * 100) / 100)} ${escapeHtml(p.unit || 'ml')}</b> für ${fmtNum(appSettings.volume)} L`;
+            const n = p.split >= 2 ? Math.min(3, Math.round(p.split)) : 1;
+            return r === null ? '–' : `<b>${fmtNum(Math.round(r * 100) / 100)} ${escapeHtml(p.unit || 'ml')}</b> für ${fmtNum(appSettings.volume)} L` + (n > 1 ? `<br>= <b>${n} Gaben à ${fmtNum(Math.round(r / n * 100) / 100)} ${escapeHtml(p.unit || 'ml')}</b>` : '');
         }
         function calcDelta(slot) {
             const g = id => { const e = document.getElementById(id); return e ? parseFloat(String(e.value).replace(',', '.')) : NaN; };
@@ -4944,7 +5070,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function calcApply(slot) {
             const d = calcDelta(slot), r = d > 0 ? calcDose(slot, d) : null, g = document.getElementById('ga_' + slot);
-            if (g && r !== null) g.value = String(Math.round(r * 100) / 100); else alert('Bitte erst Nettovolumen, Produktwirkung, Messwert und Zielwert eintragen.');
+            if (g && r !== null) { const pp = appSettings.products[slot] || {}, nn = pp.split >= 2 ? Math.min(3, Math.round(pp.split)) : 1; g.value = String(Math.round(r / nn * 100) / 100); } else alert('Bitte erst Nettovolumen, Produktwirkung, Messwert und Zielwert eintragen.');
         }
         function calcHtml(slot, k, dir, p) {
             const V = appSettings.volume, cfg = thresholds[k], u = escapeHtml(p.unit || 'ml');
@@ -4962,6 +5088,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     <input type="number" step="any" inputmode="decimal" id="cc_${slot}" class="input-styled" style="width:100px;" value="${lv ? r3(lv.v) : ''}" placeholder="aktuell" oninput="calcShow('${slot}')"><span>${cfg.unit}</span></div>
                 <div class="prod-line"><span>Zielwert</span>
                     <input type="number" step="any" inputmode="decimal" id="ct_${slot}" class="input-styled" style="width:100px;" value="${r3(tgt)}" placeholder="Ziel" oninput="calcShow('${slot}')"><span>${cfg.unit}</span></div>
+                ${splitTilesHtml(slot, p)}
                 <div class="calc-res" id="cr_${slot}"></div>
                 ${(p.mode === 'once' && hasDoseBlock(k, dir)) ? `<div style="margin-top:6px;"><button type="button" class="btn-note save" onclick="calcApply('${slot}')">↳ Menge in die Gabe übernehmen</button></div>` : ''}
                 <div class="rec-meta">${lv ? 'Der letzte Messwert wird automatisch eingesetzt, der Zielwert kommt aus den Sollwerten. Beides kannst du ändern.' : 'Noch keine Messung vorhanden – trage den aktuellen Wert selbst ein.'}</div>

@@ -27,6 +27,7 @@
             --color-mg: #a89be0;
             --color-no3: #eea869;
             --color-po4: #ef6b7a;
+            --color-iod: #d9a441;
             --color-temp: #e0e6ee;
             --color-ph: #e58cc3;
             
@@ -218,6 +219,7 @@
         .param-card.mg { border-left-color: var(--color-mg); }
         .param-card.no3 { border-left-color: var(--color-no3); }
         .param-card.po4 { border-left-color: var(--color-po4); }
+        .param-card.iod { border-left-color: var(--color-iod); }
         .param-card.temp { border-left-color: var(--color-temp); }
         .param-card.ph { border-left-color: var(--color-ph); }
 
@@ -1505,6 +1507,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             mg: { minOpt: 1275, maxOpt: 1380, minTol: 1200, maxTol: 1450, label: "Magnesium", unit: "mg/l" },
             no3: { minOpt: 2, maxOpt: 15, minTol: 1, maxTol: 30, label: "Nitrat", unit: "mg/l" },
             po4: { minOpt: 0.02, maxOpt: 0.11, minTol: 0.01, maxTol: 0.15, label: "Phosphat", unit: "mg/l" },
+            iod: { minOpt: 0.04, maxOpt: 0.08, minTol: 0.02, maxTol: 0.12, label: "Jod", unit: "mg/l" },
             temp: { minOpt: 24.5, maxOpt: 25.5, minTol: 23.0, maxTol: 27.5, label: "Temperatur", unit: "°C" },
             ph: { minOpt: 8.0, maxOpt: 8.4, minTol: 7.7, maxTol: 8.5, label: "pH-Wert", unit: "" }
         };
@@ -1635,7 +1638,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function setDoseSeg(n) { if (typeof prodEdit !== 'undefined' && prodEdit) { prodEdit = null; prodChg = null; } doseSeg = n; applyDoseSeg(); if (n === 'chart') renderDoseChart(); else renderProductSettings(); window.scrollTo({ top: 0 }); }
         // Beckengesundheit: Gesamtwert aus den neuesten Messwerten (optimal = 100 %, Warnung = 55 %, kritisch = 0 %)
         // ===== Bewertung: stufenlos, mit Gewichtung und Obergrenzen =====
-        const HW = { sal: 1.2, kh: 1.5, ca: 1, mg: 1, no3: 0.8, po4: 0.8, temp: 1.2, ph: 1.2 };
+        const HW = { sal: 1.2, kh: 1.5, ca: 1, mg: 1, no3: 0.8, po4: 0.8, iod: 0.5, temp: 1.2, ph: 1.2 };
         const HLEVELS = [
             { min: 90, label: 'Ausgezeichnet', color: '#4fd6a4' },
             { min: 75, label: 'Gut', color: '#a6dc8c' },
@@ -1647,7 +1650,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         // Feste Notfall-Grenzen nach gängigen Riffaquaristik-Richtwerten (lo/hi: darunter bzw. darüber = akut)
         const ACUTE = {
             sal: { lo: 32.5, hi: 38.5 }, kh: { lo: 6.0, hi: 11 }, ca: { lo: 370, hi: 490 }, mg: { lo: 1100, hi: 1650 },
-            no3: { lo: null, hi: 60 }, po4: { lo: null, hi: 0.3 }, temp: { lo: 22.6, hi: 29 }, ph: { lo: 7.5, hi: 8.7 }
+            no3: { lo: null, hi: 60 }, po4: { lo: null, hi: 0.3 }, iod: { lo: null, hi: 0.25 }, temp: { lo: 22.6, hi: 29 }, ph: { lo: 7.5, hi: 8.7 }
         };
         // lvl: 0 optimal, 1 Warnung (innerhalb Toleranz), 2 Kritisch, 3 Akut. s: 1 (optimal) bis 0
         function valScore(k, v) {
@@ -1674,7 +1677,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             Object.keys(thresholds).forEach(k => {
                 const v = get(k); if (v === null || v === undefined) { none++; return; }
                 const r = valScore(k, v); n++; w += HW[k]; sw += HW[k] * r.s;
-                if (r.lvl === 0) opt++; else if (r.lvl === 1) warn++; else if (r.lvl === 2) crit++; else { acute++; if (!['no3', 'po4'].includes(k)) vital++; }
+                if (r.lvl === 0) opt++; else if (r.lvl === 1) warn++; else if (r.lvl === 2) crit++; else { acute++; if (!['no3', 'po4', 'iod'].includes(k)) vital++; }
             });
             if (!n) return { n: 0, score: null, opt, warn, crit, acute, none };
             let score = Math.round(sw / w * 100);
@@ -1914,6 +1917,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             mg: [M('salifert', 'Salifert (Spritze)', { conv: 'syringe', inLabel: 'Spritze in ml', ph: 'z. B. 0,25' }), M('salifert_val', 'Salifert (Wert)'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker'), M('other', 'Sonstiges')],
             no3: [M('hanna', 'Hanna Checker'), M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('other', 'Sonstiges')],
             po4: [M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker (ppm)'), M('hanna_ppb', 'Hanna Checker (ppb)', { conv: 'ppb', inLabel: 'ppb Phosphor', ph: 'z. B. 14' }), M('nyos', 'NYOS'), M('other', 'Sonstiges')],
+            iod: [M('colombo', 'Colombo Marine Iodine (I₂)'), M('sal_iodide', 'Salifert Iodide'), M('sal_iodate', 'Salifert Iodate'), M('other', 'Sonstiges')],
             temp: [M('hanna', 'Hanna Checker'), M('sonde', 'Digitale Sonde'), M('thermostat', 'Manuelles Thermostat'), M('other', 'Sonstiges')],
             ph: [M('salifert', 'Salifert'), M('tropicmarin', 'Tropic Marin'), M('hanna', 'Hanna Checker'), M('other', 'Sonstiges')]
         };
@@ -1957,13 +1961,17 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             return { value: n, converted: false };
         }
 
-        const VAL_ROWS = [['kh', 'sal'], ['ca', 'mg'], ['no3', 'po4'], ['temp', 'ph']];
+        const VAL_ROWS = [['kh', 'sal'], ['ca', 'mg'], ['no3', 'po4'], ['iod'], ['temp', 'ph']];
 
         /* ===== Foto-Farbvergleich (ohne KI) ===== */
-        const COLOR_DEC = { kh: 1, ca: 0, mg: 0, no3: 1, po4: 2 };
+        const COLOR_DEC = { kh: 1, ca: 0, mg: 0, no3: 1, po4: 2, iod: 2 };
         /* Hinterlegte Farbkarten (aus Fotos ausgelesen, auf Papierweiß = 200 normiert). u/w = Position der Feldmitte relativ zur Karte (Rahmen = äußere Enden der schwarzen Balken). */
-        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}};
-        const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' } };
+        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}, "iod_sali": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [202, 193, 166]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 193, 146]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [193, 174, 95]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [180, 152, 48]}], "low": [], "bars": [0.269, 0.505, 0.739], "rn": {"high": "Reihe Iodide (obere Reihe)"}, "white": [0.5, 0.82]}, "iod_salt": {"high": [{"v": 0, "u": 0.141, "w": 0.381, "rgb": [176, 172, 175]}, {"v": 0.03, "u": 0.378, "w": 0.381, "rgb": [182, 189, 195]}, {"v": 0.06, "u": 0.613, "w": 0.381, "rgb": [179, 192, 193]}, {"v": 0.1, "u": 0.85, "w": 0.381, "rgb": [145, 173, 185]}], "low": [], "bars": [0.261, 0.495, 0.731], "rn": {"high": "Reihe Iodate (untere Reihe, Schrift steht auf dem Kopf)"}, "white": [0.5, 0.18]}, "iod_col": {"high": [{"v": 0, "u": 0.197, "w": 0.17, "rgb": [188, 93, 53]}, {"v": 0.02, "u": 0.197, "w": 0.319, "rgb": [190, 122, 52]}, {"v": 0.04, "u": 0.197, "w": 0.463, "rgb": [191, 132, 64]}, {"v": 0.06, "u": 0.197, "w": 0.607, "rgb": [197, 162, 98]}, {"v": 0.08, "u": 0.197, "w": 0.754, "rgb": [202, 180, 161]}, {"v": 0.1, "u": 0.197, "w": 0.905, "rgb": [209, 201, 186]}], "low": [], "nobars": true, "rn": {"high": "linke Farbbalken, von oben (0 mg/l) nach unten"}}};
+        const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' }, iod_col: { name: 'Colombo Marine Iodine (I₂)' }, iod_sali: { name: 'Salifert Iodide' }, iod_salt: { name: 'Salifert Iodate' } };
+        const IOD_CIDS = [['iod_col', 'colombo', 'Colombo I₂'], ['iod_sali', 'sal_iodide', 'Salifert Iodide'], ['iod_salt', 'sal_iodate', 'Salifert Iodate']];
+        function ccN() { return ccPtList().length; }
+        function ccRowTxt(row) { return (cc.card && cc.card.rn && cc.card.rn[row]) || (row === 'high' ? 'Reihe mit den kräftigeren Farben' : 'Reihe mit den helleren Farben'); }
+        function ccPickCard(cid) { if (!cc) return; const orig = cc.orig, k = cc.k; openColor(k, cid); if (orig) ccSetImage(orig, null); }
         const CC_SKETCH = '<svg viewBox="0 0 150 120" width="150" style="float:right;margin:0 0 6px 10px"><rect x="10" y="4" width="130" height="112" rx="3" fill="#f2f2f2"/><rect x="10" y="4" width="8" height="112" fill="#111"/><rect x="132" y="4" width="8" height="112" fill="#111"/><rect x="18" y="52" width="114" height="8" fill="#111"/><rect x="20" y="40" width="26" height="12" fill="#c9d9ea"/><rect x="50" y="40" width="26" height="12" fill="#a9c7e4"/><rect x="80" y="40" width="26" height="12" fill="#7db4e0"/><rect x="108" y="40" width="22" height="12" fill="#1d7fd8"/><rect x="20" y="60" width="26" height="12" fill="#d3deea"/><rect x="50" y="60" width="26" height="12" fill="#dde4ea"/><rect x="80" y="60" width="26" height="12" fill="#e6e8ea"/><circle cx="75" cy="22" r="14" fill="rgba(92,201,222,.35)" stroke="#5cc9de" stroke-width="2"/><text x="75" y="26" font-size="9" text-anchor="middle" fill="#04323d" font-family="sans-serif" font-weight="700">Küvette</text></svg>';
         let cc = null;
         function ccCards() { try { return JSON.parse(lsGet('pero_cards')) || {}; } catch (e) { return {}; } }
@@ -2266,14 +2274,17 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.sample = null; cc.sampleRing = false; cc.sampleCup = false; /* Probe immer selbst antippen, erst dann kommt das Ergebnis */
             cc.auto = (cc.auto === 'guide' ? 'guideok' : 'ok'); cc.mode = 'sample';
         }
-        function openColor(k) {
-            const card = CARD_DEFS[k] || null;
-            cc = { k, card, corners: [], w: 0, h: 0, src: null, data: null, sample: null, sampleRing: false, white: null, guide: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null, auto: '' };
+        function openColor(k, cid) {
+            if (k === 'iod' && !cid) { const sel = document.getElementById('meth_iod'), mm = sel ? sel.value : (methodMemory.iod || 'colombo'), hit = IOD_CIDS.find(x => x[1] === mm); cid = hit ? hit[0] : 'iod_col'; }
+            if (!cid) cid = k;
+            const card = CARD_DEFS[cid] || null;
+            cc = { k, cid, card, corners: [], w: 0, h: 0, src: null, data: null, sample: null, sampleRing: false, white: null, guide: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null, auto: '' };
             let ov = document.getElementById('ccOv');
             if (!ov) { ov = document.createElement('div'); ov.id = 'ccOv'; ov.className = 'cc-ov'; document.body.appendChild(ov); }
             ov.style.display = 'block';
             ov.innerHTML = `<div class="cc-box">
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
+                ${k === 'iod' ? `<div class="cc-modes" style="margin-bottom:8px">${IOD_CIDS.map(x => `<button type="button" class="cc-b${x[0] === cid ? ' on' : ''}" onclick="ccPickCard('${x[0]}')">${x[2]}</button>`).join('')}</div>` : ''}
                 
                 <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto aufnehmen / auswählen</button>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
@@ -2294,10 +2305,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.w = Math.round(iw * sc); cc.h = Math.round(ih * sc);
             cc.src = document.createElement('canvas'); cc.src.width = cc.w; cc.src.height = cc.h;
             cc.src.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cc.w, cc.h);
-            cc.data = null;
+            cc.data = null; cc.orig = cc.src;
             /* Ausschnitt: auf die Karte (plus Platz für die Küvette) zuschneiden, damit sie groß genug zum Antippen ist */
             let pre = null, off = { x: 0, y: 0 };
-            if (ccUsesCard()) { try {
+            if (ccUsesCard() && !cc.card.nobars) { try {
                 const q = ccAutoQuad(), pk = q ? ccPickRot(q) : null, rp = pk ? ccRepair(pk.c) : null;
                 if (rp) pre = { c: rp.c, cost: rp.cost };
                 if (q && rp && rp.cost < 26) {
@@ -2419,7 +2430,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a += D[(y + dy) * w + x + dx]; o[y * w + x] = a / 9; } D = o; }
                 const at = (x, y) => { x = Math.round(x); y = Math.round(y); return (x < 0 || y < 0 || x >= w || y >= h) ? 0 : D[y * w + x]; };
                 const bars = [], cent = [];
-                [0.256, 0.497, 0.738].forEach(u => { for (let k = 0; k <= 10; k++) bars.push([u, 0.38 + k * 0.03]); });
+                (cc.card.bars || [0.256, 0.497, 0.738]).forEach(u => { for (let k = 0; k <= 10; k++) bars.push([u, 0.38 + k * 0.03]); });
                 for (let k = 0; k <= 26; k++) bars.push([0.08 + k * 0.032, 0.501]);
                 ['high', 'low'].forEach(r => cc.card[r].forEach(q => cent.push([q.u, q.w])));
                 const score = cs => { const m = ccHomography(cs); if (!m) return -1; let a = 0, b = 0; bars.forEach(p => { const q = m(p[0], p[1]); a += at(q.x, q.y); }); cent.forEach(p => { const q = m(p[0], p[1]); b += at(q.x, q.y); }); return a / bars.length - 0.6 * b / cent.length; };
@@ -2437,6 +2448,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             } catch (e) { return c4; }
         }
         function ccAutoPoints(pre) {
+            if (cc.card && cc.card.nobars) return;
             try {
                 let rp = pre; if (!rp) { const q = ccAutoQuad(), pk = q ? ccPickRot(q) : null; rp = pk ? ccRepair(pk.c) : null; }
                 if (!rp || rp.cost > 14) return;
@@ -2444,11 +2456,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const sp = ccSwatchPts(c4); if (!sp) return;
                 const taps = ccPtList().map(st => { const p = sp.find(z => z.row === st.row && z.idx === st.idx); return p ? { x: p.x, y: p.y, rgb: p.rgb, v: st.v, row: st.row, idx: st.idx } : null; });
                 if (taps.some(t => !t)) return;
-                const w = ccHomography(c4)(0.5, 0.82); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
+                const wp = cc.card.white || [0.5, 0.82], w = ccHomography(c4)(wp[0], wp[1]); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
                 cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
             } catch (e) {}
         }
-        function ccTapPts() { return cc.ptTaps.length === 8 ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }
+        function ccTapPts() { return cc.ptTaps.length === ccN() ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }
         /* Lupe + Ziehen: Punkt gedrückt halten, Lupe zeigt die Stelle, loslassen setzt. Gesetzte Punkte lassen sich anfassen und verschieben. */
         function ccPtrInit() {
             const cv = document.getElementById('ccCv'); let st = null;
@@ -2509,7 +2521,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 ccDraw(); ccRender(); return;
             }
             const rgb = ccAvg(x, y);
-            if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) cc.ptTaps.push({ x, y, rgb, v: st.v, row: st.row, idx: st.idx }); if (cc.ptTaps.length >= 8) cc.mode = 'white'; ccDraw(); ccRender(); return; }
+            if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) cc.ptTaps.push({ x, y, rgb, v: st.v, row: st.row, idx: st.idx }); if (cc.ptTaps.length >= ccN()) cc.mode = 'white'; ccDraw(); ccRender(); return; }
             if (cc.mode === 'sample') { cc.sample = { x, y, rgb }; cc.auto = (cc.auto === 'ok' || cc.auto === 'guideok') ? 'tapped' : cc.auto; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
             else if (cc.mode === 'white') { cc.white = rgb; cc.whiteXY = { x, y }; cc.mode = 'sample'; }
             else { cc.refs.push({ x, y, rgb, v: '' }); }
@@ -2555,9 +2567,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const pop = document.getElementById('ccPop'); if (!pop) return;
             if (!cc || !cc.src || !cc.pointMode) { pop.style.display = 'none'; return; }
             let t = '', sub = '';
-            if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) { t = `Schritt ${cc.ptTaps.length + 1} von 10 · Feld ${fmtNum(st.v)}`; sub = st.row === 'high' ? 'Mitte antippen · Reihe mit den kräftigeren Farben' : 'Mitte antippen · Reihe mit den helleren Farben'; } }
-            else if (cc.mode === 'white') { t = 'Schritt 9 von 10 · Weißabgleich'; sub = 'Weiße Stelle der Karte antippen (kein Schatten, nicht die Küvette)'; }
-            else if (cc.mode === 'sample') { if (!cc.sample && cc.autoPts) { t = 'Punkte automatisch gesetzt'; sub = 'Prüfen (falsche Punkte ziehen), dann Mitte der Küvette antippen'; } else if (!cc.sample) { t = 'Schritt 10 von 10 · Küvette'; sub = 'Mitte der Küvette antippen'; } else { t = '✓ Alle Punkte gesetzt'; sub = 'Ergebnis steht unten. Zum Korrigieren erneut tippen.'; } }
+            if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) { t = `Schritt ${cc.ptTaps.length + 1} von ${ccN() + 2} · Feld ${fmtNum(st.v)}`; sub = 'Mitte antippen · ' + ccRowTxt(st.row); } }
+            else if (cc.mode === 'white') { t = `Schritt ${ccN() + 1} von ${ccN() + 2} · Weißabgleich`; sub = 'Weiße Stelle der Karte antippen (kein Schatten, nicht die Küvette)'; }
+            else if (cc.mode === 'sample') { if (!cc.sample && cc.autoPts) { t = 'Punkte automatisch gesetzt'; sub = 'Prüfen (falsche Punkte ziehen), dann Mitte der Küvette antippen'; } else if (!cc.sample) { t = `Schritt ${ccN() + 2} von ${ccN() + 2} · Küvette`; sub = 'Mitte der Küvette antippen'; } else { t = '✓ Alle Punkte gesetzt'; sub = 'Ergebnis steht unten. Zum Korrigieren erneut tippen.'; } }
             if (!t) { pop.style.display = 'none'; return; }
             pop.innerHTML = `<b>${t}</b><br><span>${sub}</span>`; pop.style.display = 'block';
         }
@@ -2565,12 +2577,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (!cc) return;
             const has = !!cc.src, stored = ccCards()[cc.k], useCard = ccUsesCard();
             const m = document.getElementById('ccModes'), hint = document.getElementById('ccHint'), refs = document.getElementById('ccRefs'), act = document.getElementById('ccAct');
-            m.innerHTML = (has && cc.pointMode) ? `<button type="button" class="cc-b${cc.mode === 'points' ? ' on' : ''}" onclick="ccPointStart()">Neu (${Math.min(cc.ptTaps.length, 8)}/8)</button><button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button><button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">Küvette</button>` : has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccRedo()">Ecken setzen (${cc.corners.length}/4)</button>` : '')
+            m.innerHTML = (has && cc.pointMode) ? `<button type="button" class="cc-b${cc.mode === 'points' ? ' on' : ''}" onclick="ccPointStart()">Neu (${Math.min(cc.ptTaps.length, ccN())}/${ccN()})</button><button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button><button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">Küvette</button>` : has ? ((useCard ? `<button type="button" class="cc-b${cc.mode === 'corners' ? ' on' : ''}" onclick="ccRedo()">Ecken setzen (${cc.corners.length}/4)</button>` : '')
                 + `<button type="button" class="cc-b${cc.mode === 'sample' ? ' on' : ''}" onclick="ccMode('sample')">${useCard ? 'Probe antippen' : '① Probe'}</button>`
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'ref' ? ' on' : ''}" onclick="ccMode('ref')" ${cc.useStored ? 'disabled' : ''}>② Kartenfeld</button>`)
                 + (useCard ? '' : `<button type="button" class="cc-b${cc.mode === 'white' ? ' on' : ''}" onclick="ccMode('white')">Weiß${cc.white ? ' ✓' : ''}</button>`)) : '';
-            if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach tippst du Schritt für Schritt: 8 Farbfelder, Weißabgleich, Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
-            else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${st.row === 'high' ? 'Reihe mit den kräftigeren Farben' : 'Reihe mit den helleren Farben'}). Schritt ${cc.ptTaps.length + 1} von 8.` : ''; }
+            if (!has && cc.card && cc.card.nobars) hint.innerHTML = '<div><b>So gelingt das Foto:</b><br>• Küvette <b>direkt neben oder vor die Farbfelder</b> halten, ganze Karte im Bild, von vorn.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz).<br>• Dann tippst du Schritt für Schritt: ' + ccN() + ' Farbfelder, Weißabgleich und die Mitte der Küvette (mit Lupe zum Verschieben).</div>';
+            else if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach prüfst du die automatisch gesetzten Punkte (Farbfelder, Weißabgleich) und tippst die Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
+            else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${ccRowTxt(st.row)}). Schritt ${cc.ptTaps.length + 1} von ${ccN()}.` : ''; }
             else if (cc.pointMode && cc.mode === 'white') hint.innerHTML = 'Jetzt <b>Weißabgleich</b>: tippe auf eine <b>weiße Stelle der Karte</b> (nicht im Schatten, nicht auf der Küvette).';
             else if (cc.pointMode && cc.mode === 'sample' && cc.autoPts && !cc.sample) hint.innerHTML = '✓ Referenzfelder und Weißabgleich automatisch gesetzt. <b>Prüfe die Punkte</b>: ein falscher Punkt lässt sich gedrückt halten und verschieben. Dann <b>tippe auf die Mitte der Küvette</b>.';
             else if (cc.pointMode && cc.mode === 'sample') hint.innerHTML = cc.sample ? 'Probe gesetzt. Stimmt die Stelle nicht, tippe die Küvettenmitte erneut.' : 'Zum Schluss: tippe auf die <b>Mitte der Küvette</b>. Danach kommt das Ergebnis.';
@@ -2615,7 +2628,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const chip = rgb => `<span style="display:block;height:18px;background:rgb(${rgb.map(v => Math.max(0, Math.min(255, Math.round(v)))).join(',')})"></span>`;
             const cell = q => { const tpl = cc.card[q.row][q.idx], m = ccNorm(q.rgb), d = ccDist(ccLab(m), ccLab(tpl.rgb)), bad = d > 10;
                 return `<div style="flex:1;min-width:0;text-align:center;font-size:.68rem;${bad ? 'outline:2px solid #ff6b6b;' : ''}border-radius:4px;overflow:hidden"><div style="font-weight:700">${fmtNum(q.v)}</div>${chip(m)}${chip(tpl.rgb)}<div style="opacity:.75">Δ${d.toFixed(0)}</div></div>`; };
-            const rowHtml = r => `<div style="display:flex;gap:4px;margin-top:4px">${pts.filter(q => q.row === r).map(cell).join('')}</div>`;
+            const rowHtml = r => pts.some(q => q.row === r) ? `<div style="display:flex;gap:4px;margin-top:4px">${pts.filter(q => q.row === r).map(cell).join('')}</div>` : '';
             const pc = cc.sample ? ccNorm(cc.sample.rgb) : null;
             return `<div style="margin-top:10px;font-size:.74rem"><b style="font-size:.85rem">Kontrolle der Referenzfelder</b> <span style="opacity:.7">(oben: gemessen · unten: hinterlegte Karte · rot = weicht stark ab)</span>${rowHtml('high')}${rowHtml('low')}${pc ? `<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="width:46px;display:block">${chip(pc)}</span><span>Probe (P) gemessen</span></div>` : ''}</div>`;
         }
@@ -2651,6 +2664,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccTake() {
             if (cc.res === null) return;
             const inp = document.getElementById('val_' + cc.k);
+            if (cc.k === 'iod') { const hit = IOD_CIDS.find(x => x[0] === cc.cid), sel = document.getElementById('meth_iod'); if (hit && sel) { sel.value = hit[1]; methodMemory.iod = hit[1]; saveMethodMemory(); } }
             if (inp) { inp.value = String(cc.res); onRawInput(cc.k); inp.dispatchEvent(new Event('input', { bubbles: true })); }
             ccClose();
         }
@@ -2671,10 +2685,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const mid = (keep[k] && keep[k].m) || methodMemory[k] || METHODS[k][0].id;
                 const m = methodOf(k, mid);
                 const opts = METHODS[k].map(x => `<option value="${x.id}"${x.id === m.id ? ' selected' : ''}>${x.label}</option>`).join('');
-                const ph = heim && m.ph ? m.ph : { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
+                const ph = heim && m.ph ? m.ph : { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
                 const lbl = `${cfg.label}${cfg.unit ? ' (' + cfg.unit + ')' : ''}`;
                 return `<div class="form-group vt">
-                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && CARD_DEFS[k]) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
+                    <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && (CARD_DEFS[k] || k === 'iod')) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
                     ${heim ? `<select id="meth_${k}" class="input-styled meth-sel" onchange="onMethodChange('${k}')" aria-label="Messmethode ${cfg.label}">${opts}</select>` : ''}
                     <input type="number" step="any" inputmode="decimal" id="val_${k}" class="input-styled vt-in" placeholder="${ph}" value="${keep[k] ? keep[k].raw : ''}" oninput="onRawInput('${k}')">
                     ${(heim && m.conv === 'denst') ? `<input type="number" step="any" inputmode="decimal" id="saltemp" class="input-styled" style="margin-top:6px;" placeholder="Wassertemperatur °C (leer = Temperaturfeld/25)" value="${keep.saltemp || ''}" oninput="onRawInput('sal')">` : ''}
@@ -2688,7 +2702,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const mid = document.getElementById('meth_' + k).value;
             methodMemory[k] = mid; saveMethodMemory();
             const m = methodOf(k, mid), inp = document.getElementById('val_' + k);
-            inp.placeholder = m.ph || { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
+            inp.placeholder = m.ph || { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
             if (k === 'sal') { renderValueFields(); return; }
             onRawInput(k);
         }
@@ -2902,7 +2916,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function detailThr(f, v) { setThr(detailK, f, v); }
         let detailMsg = '';
-        const DEF_PH = { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', temp: 'z. B. 25', ph: 'z. B. 8,2' };
+        const DEF_PH = { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' };
         function detailNewPrev() {
             const k = detailK, sel = document.getElementById('dn_m'), inp = document.getElementById('dn_v'), prev = document.getElementById('dn_p');
             const m = methodOf(k, sel.value);
@@ -3584,24 +3598,24 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
 
         const REC = {
-            order: ['temp', 'sal', 'mg', 'kh', 'ca', 'no3', 'po4', 'ph'],
-            tol: { sal: 0.5, kh: 0.3, ca: 15, mg: 50, no3: 2, po4: 0.02, temp: 0.3, ph: 0.1 },
+            order: ['temp', 'sal', 'mg', 'kh', 'ca', 'no3', 'po4', 'iod', 'ph'],
+            tol: { sal: 0.5, kh: 0.3, ca: 15, mg: 50, no3: 2, po4: 0.02, iod: 0.01, temp: 0.3, ph: 0.1 },
             step: {
                 sal: { up: 1, down: 1 }, kh: { up: 0.5, down: 0.5 }, ca: { up: 10, down: 10 }, mg: { up: 50, down: 50 },
-                no3: { up: 2, down: { rel: 0.3 } }, po4: { up: 0.02, down: { rel: 0.3 } }, temp: { up: 1, down: 1 }
+                no3: { up: 2, down: { rel: 0.3 } }, po4: { up: 0.02, down: { rel: 0.3 } }, iod: { up: 0.01, down: { rel: 0.3 } }, temp: { up: 1, down: 1 }
             },
             limit: {
                 sal: 'höchstens 1 psu pro Tag', kh: 'höchstens 1 dKH pro Tag', ca: 'höchstens 20 mg/l pro Tag',
                 mg: 'höchstens 100 mg/l pro Tag', temp: 'höchstens 1 °C pro Tag',
-                no3: 'langsam senken, etwa 30 % pro Schritt', po4: 'langsam senken, etwa 30 % pro Schritt, nie auf null'
+                no3: 'langsam senken, etwa 30 % pro Schritt', po4: 'langsam senken, etwa 30 % pro Schritt, nie auf null', iod: 'nur in kleinen Schritten, Jod nie überdosieren'
             },
             // Empfehlung ab diesem Wert (Auslöser unten) und Zielwert, auf den dosiert wird
-            trigLow: { ca: 405, kh: 7.3, po4: 0.01, no3: 1 },
-            trigHigh: { ca: 440, kh: 8.4, po4: 0.12, no3: 16 },
-            target: { ca: 425, kh: 7.8, po4: 0.05, no3: 5 },
-            recheck: { sal: '12–24 Stunden', kh: '12–24 Stunden', ca: '24 Stunden', mg: '24 Stunden', no3: '3–7 Tagen', po4: '3–7 Tagen', temp: '24 Stunden', ph: '24 Stunden' },
-            recheckMs: { sal: 1, kh: 1, ca: 1, mg: 1, no3: 3, po4: 3, temp: 1, ph: 1 },
-            slots: { sal: ['up', 'down'], kh: ['up'], ca: ['up'], mg: ['up'], no3: ['down', 'up'], po4: ['down', 'up'] }
+            trigLow: { ca: 405, kh: 7.3, po4: 0.01, no3: 1, iod: 0.03 },
+            trigHigh: { ca: 440, kh: 8.4, po4: 0.12, no3: 16, iod: 0.12 },
+            target: { ca: 425, kh: 7.8, po4: 0.05, no3: 5, iod: 0.06 },
+            recheck: { sal: '12–24 Stunden', kh: '12–24 Stunden', ca: '24 Stunden', mg: '24 Stunden', no3: '3–7 Tagen', po4: '3–7 Tagen', iod: '3–7 Tagen', temp: '24 Stunden', ph: '24 Stunden' },
+            recheckMs: { sal: 1, kh: 1, ca: 1, mg: 1, no3: 3, po4: 3, iod: 3, temp: 1, ph: 1 },
+            slots: { sal: ['up', 'down'], kh: ['up'], ca: ['up'], mg: ['up'], no3: ['down', 'up'], po4: ['down', 'up'], iod: ['down', 'up'] }
         };
 
         // ===== Eigene Sollwerte =====
@@ -3972,6 +3986,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 low: { ein: 'Zu wenig Phosphat lässt Korallen hungern (Ausbleichen, Gewebeverlust) und begünstigt Cyanobakterien und Dinoflagellaten.', ursache: 'Zu starker Export (Adsorber, Kohlenstoff), wenig Futter oder wenig Besatz.', massn: 'Export reduzieren und mehr füttern. Bei Bedarf dein Phosphat-Produkt in sehr kleinen Schritten.' },
                 high: { ein: 'Hohes Phosphat fördert Algen und hemmt die Kalkbildung der Korallen.', ursache: 'Überfütterung, Futter mit viel Phosphat, zu wenig Export oder Leitungswasser statt Osmosewasser.', massn: 'Futter reduzieren, Wasserwechsel, Abschäumer und Filter pflegen, ggf. dein Phosphat-Senker oder ein Adsorber nach Herstellerangabe. Langsam senken und nie auf null drücken.' }
             },
+            iod: {
+                low: { ein: 'Jod wird von Weichkorallen und Krebstieren (Häutung) verbraucht. Sehr wenig Jod kann zu blassen, schlecht wachsenden Weichkorallen und Häutungsproblemen führen.', ursache: 'Verbrauch durch Besatz, Abschäumer und Aktivkohle, kein Jod im Salz oder Nachfüllwasser.', massn: 'Jod nur in kleinen Schritten mit deinem Produkt anheben, nach Herstellerangabe dosieren und vor jeder weiteren Gabe nachmessen.' },
+                high: { ein: 'Zu viel Jod belastet empfindliche Tiere und kann Algen fördern.', ursache: 'Überdosierung, Dosierfehler oder Jod-haltige Zusätze und Futter.', massn: 'Jod-Dosierung pausieren, Wasserwechsel mit jodarmem Neuwasser, Aktivkohle einsetzen und nach einigen Tagen nachmessen.' }
+            },
             temp: {
                 low: { ein: 'Zu kalt verlangsamt den Stoffwechsel und macht Tiere anfälliger für Krankheiten.', ursache: 'Heizer oder Thermostat defekt oder zu schwach, niedrige Raumtemperatur.', massn: 'Heizer und Thermostat prüfen und die Temperatur langsam anheben. Ein zweiter, unabhängiger Regler ist eine gute Absicherung.' },
                 high: { ein: 'Zu warm erhöht das Bleichrisiko, senkt den Sauerstoffgehalt und steigert den Verbrauch an Calcium und KH.', ursache: 'Abwärme von Beleuchtung und Pumpen, heiße Sommertage, Heizer klemmt.', massn: 'Lüfter oder Kühler einsetzen, Beleuchtung dimmen oder verkürzen, Abdeckung öffnen, Raum kühlen. Die Temperatur langsam senken.' }
@@ -4067,6 +4085,20 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     'Abschäumer, Filtermatten und Technikbecken reinigen, damit sich dort kein Phosphat anreichert und wieder freigesetzt wird.',
                     'Wasserwechsel mit phosphatfreiem Neuwasser und angepasster Fütterung. Den Wert danach in wenigen Tagen nachmessen.'
                 ], warn: 'Langsam senken, höchstens etwa 30 % pro Schritt. Zu schnelles Absenken kann Korallen schädigen.' }
+            },
+            iod: {
+                low: { plus: [
+                    'Ein Jodwert um 0,04 bis 0,08 mg/l ist für die meisten Riffbecken ein üblicher Bereich.',
+                    'Jod wird vor allem durch Aktivkohle, Abschäumer und Besatz abgebaut. Prüfe, wie viel davon bei dir läuft.',
+                    'Jod-Produkte nur nach Herstellerangabe und in kleinen Schritten dosieren, danach nach einigen Tagen nachmessen.',
+                    'Verschiedene Testmethoden zeigen verschiedene Jodformen (Iodid, Iodat, I₂). Immer dieselbe Methode zum Vergleichen nutzen.'
+                ], warn: 'Jod nicht auf Verdacht dosieren: Zu viel Jod ist für empfindliche Tiere schädlicher als etwas zu wenig.' },
+                high: { plus: [
+                    'Jod-Dosierung sofort pausieren und Dosierfehler ausschließen.',
+                    'Aktivkohle im Technikbecken oder Reaktor nutzen, sie bindet Jod.',
+                    'Teilwasserwechsel mit jodarmem Neuwasser senkt den Wert, jeweils nur etwa 30 % pro Schritt.',
+                    'Mit derselben Testmethode nach einigen Tagen kontrollieren, bevor erneut gehandelt wird.'
+                ], warn: 'Langsam senken, höchstens etwa 30 % pro Schritt.' }
             },
             temp: {
                 low: { plus: [
@@ -4181,9 +4213,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (V > 0 && s.delta < 0 && k === 'sal') {
                 t += ` – oder ca. ${fmtDose(V * (1 - s.to / s.from))} Liter Salzwasser gegen Osmosewasser tauschen`;
             }
-            if (V > 0 && s.delta < 0 && (k === 'no3' || k === 'po4')) {
+            if (V > 0 && s.delta < 0 && (k === 'no3' || k === 'po4' || k === 'iod')) {
                 const frac = 1 - s.to / s.from;
-                if (frac <= 0.3) t += ` – oder Wasserwechsel ca. ${fmtDose(V * frac)} Liter (${Math.round(frac * 100)} %) mit ${k === 'no3' ? 'nitratfreiem' : 'phosphatfreiem'} Neuwasser`;
+                if (frac <= 0.3) t += ` – oder Wasserwechsel ca. ${fmtDose(V * frac)} Liter (${Math.round(frac * 100)} %) mit ${k === 'no3' ? 'nitratfreiem' : k === 'iod' ? 'jodfreiem' : 'phosphatfreiem'} Neuwasser`;
             }
             return t;
         }
@@ -4242,7 +4274,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const border = false;
                 let plan = buildPlan(k, v, dir);
                 if (plan) {
-                    const noSteps = (k === 'ca' || k === 'kh') || ((k === 'no3' || k === 'po4') && dir === 'low' && hasDaily(k, 'up'));
+                    const noSteps = (k === 'ca' || k === 'kh') || ((k === 'no3' || k === 'po4' || k === 'iod') && dir === 'low' && hasDaily(k, 'up'));
                     if (noSteps) { plan.steps = []; plan.more = false; plan.noSteps = true; }
                 }
                 items.push({ k, v, dir, border, plan, meta: meta[k] });
@@ -4252,8 +4284,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
 
         // Tagesdosis: Anpassung der eigenen Erhaltungsdosis um 15 % (üblicher Richtwert, danach nachmessen)
         const DAILY_PCT = 0.15;
-        const DAILY_PARAMS = ['kh', 'ca', 'mg', 'no3', 'po4'];
-        const DOWN_DOSE = ['no3', 'po4'];   // auch beim Senken kann eine Tagesdosis / Einmal-Gabe eingetragen werden
+        const DAILY_PARAMS = ['kh', 'ca', 'mg', 'no3', 'po4', 'iod'];
+        const DOWN_DOSE = ['no3', 'po4', 'iod'];   // auch beim Senken kann eine Tagesdosis / Einmal-Gabe eingetragen werden
         const baseKey = k => String(k).split('_')[0];
         const slotOfKey = k => k === 'aio' ? 'aio_up' : (String(k).endsWith('_down') ? k : doseSlotOf(k + '_up'));
         const keyOfSlot = sl => String(sl).endsWith('_down') ? sl : String(sl).split('_')[0];
@@ -4433,7 +4465,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         // ===== Dosierverlauf =====
         let dosingLog = (() => { try { const x = JSON.parse(LS.getItem('pepeaqua_dosing')); return Array.isArray(x) ? x : []; } catch (e) { return []; } })();
         function saveDosing() { try { LS.setItem('pepeaqua_dosing', JSON.stringify(dosingLog)); } catch (e) {} }
-        const DOSE_PARAMS = ['kh', 'ca', 'mg', 'no3', 'po4'];
+        const DOSE_PARAMS = ['kh', 'ca', 'mg', 'no3', 'po4', 'iod'];
         const DOSE_DOWN = DOWN_DOSE.map(k => k + '_down');
         let doseRange = 30, doseSel = new Set(['aio', 'sal', 'sal_down', ...DOSE_PARAMS, ...DOSE_DOWN]), doseHover = null;
         function logDose(slot, v) {
@@ -5597,7 +5629,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
 
         // ===== Trend-Verlaufskurve =====
-        const paramColors = { aio: '#35e8c0', sal: '#27c8ff', kh: '#2bf08a', ca: '#e4ff3a', mg: '#a56bff', no3: '#ff9a2e', po4: '#ff3b5c', no3_down: '#ffc266', sal_down: '#7fe0ff', po4_down: '#ff6f8a', temp: '#eef3f8', ph: '#ff4fc8' };
+        const paramColors = { aio: '#35e8c0', sal: '#27c8ff', kh: '#2bf08a', ca: '#e4ff3a', mg: '#a56bff', no3: '#ff9a2e', po4: '#ff3b5c', iod: '#d9a441', iod_down: '#ecc77f', no3_down: '#ffc266', sal_down: '#7fe0ff', po4_down: '#ff6f8a', temp: '#eef3f8', ph: '#ff4fc8' };
         const DAY_MS = 86400000;
         let chartPrefs = loadChartPrefs();
         let chartWindow = { start: 0, end: 1, days: 7, ticks: [] };

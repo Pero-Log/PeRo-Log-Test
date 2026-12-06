@@ -2135,13 +2135,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
             const scales = maxW >= 480 ? [maxW, 900] : [maxW];
             for (const mw of scales) {
-                if (best && best.cost < 12) break;
+                if (best && best.cost < 6) break;
                 for (const T of ['b50', 'tpl', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60, 'paper', 'rect', 'rectn', 'papern']) {
                     let q = null; try { q = (T === 'tpl') ? ccTplQuad(srcCv, mw) : (typeof T === 'string' && T[0] === 'b') ? ccBarsQuad(srcCv, mw, +T.slice(1)) : (T === 'paper') ? ccPaperQuad(srcCv, mw) : (T === 'papern') ? ccPaperQuad(srcCv, mw, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, mw, T) : ccQuadFromCanvas(srcCv, mw, T); } catch (e) { q = null; }
                     if (!q) continue;
                     const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
                     if (!best || cost < best.cost) best = { q, cost };
-                    if (cost < 9) break;
+                    if (cost < 5) break;
                 }
             }
             return best ? best.q : null;
@@ -2537,6 +2537,18 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             } catch (e) { return c4; }
         }
         /* Punkte auf die gleichmäßigste Farbstelle in der Nähe rücken (nicht auf Balken / Feldgrenzen) */
+        /* robuster Farbwert: Median über eine Kreisfläche (unempfindlich gegen Spiegelungen und Kanten der Küvette) */
+        function ccMedRgb(x, y, r) {
+            if (!cc.data) cc.data = cc.src.getContext('2d').getImageData(0, 0, cc.w, cc.h).data;
+            r = Math.max(3, Math.round(r)); const R = [], G = [], B = [], st = Math.max(1, Math.floor(r / 8));
+            for (let yy = Math.round(y) - r; yy <= Math.round(y) + r; yy += st) for (let xx = Math.round(x) - r; xx <= Math.round(x) + r; xx += st) {
+                if (xx < 0 || yy < 0 || xx >= cc.w || yy >= cc.h || (xx - x) * (xx - x) + (yy - y) * (yy - y) > r * r) continue;
+                const i = (yy * cc.w + xx) * 4; R.push(cc.data[i]); G.push(cc.data[i + 1]); B.push(cc.data[i + 2]);
+            }
+            if (!R.length) return ccAvg(x, y);
+            const m = a => { a.sort((u, v) => u - v); return a[a.length >> 1]; };
+            return [m(R), m(G), m(B)];
+        }
         function ccSnapOne(p, cw, white) {
             if (!cc.data) cc.data = cc.src.getContext('2d').getImageData(0, 0, cc.w, cc.h).data;
             const W = cc.w, H = cc.h, D = cc.data, rr = Math.max(2, Math.round(cw * 0.022)), lim = cw * 0.04, st = Math.max(1, Math.round(lim / 6));
@@ -2568,7 +2580,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const taps = ccPtList().map(st => { const p = sp.find(z => z.row === st.row && z.idx === st.idx); return p ? { x: p.x, y: p.y, rgb: p.rgb, v: st.v, row: st.row, idx: st.idx } : null; });
                 if (taps.some(t => !t)) return;
                 const wp = cc.card.white || [0.5, 0.82], w = ccHomography(c4)(wp[0], wp[1]); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
-                ccSnapTaps(taps, ccCardW(c4)); const w2 = ccSnapOne({ x: w.x, y: w.y }, ccCardW(c4), true); w.x = w2.x; w.y = w2.y;
+                cc.cw0 = ccCardW(c4); ccSnapTaps(taps, ccCardW(c4)); const w2 = ccSnapOne({ x: w.x, y: w.y }, ccCardW(c4), true); w.x = w2.x; w.y = w2.y;
                 cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
             } catch (e) { window.__ccErr = String(e && e.stack || e); }
         }
@@ -2634,7 +2646,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             }
             const rgb = ccAvg(x, y);
             if (cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; if (st) cc.ptTaps.push({ x, y, rgb, v: st.v, row: st.row, idx: st.idx }); if (cc.ptTaps.length >= ccN()) cc.mode = 'white'; ccDraw(); ccRender(); return; }
-            if (cc.mode === 'sample') { cc.sample = { x, y, rgb }; cc.auto = (cc.auto === 'ok' || cc.auto === 'guideok') ? 'tapped' : cc.auto; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
+            if (cc.mode === 'sample') { cc.sample = { x, y, rgb: ccMedRgb(x, y, (cc.cw0 || cc.w / 3) * 0.04) }; cc.auto = (cc.auto === 'ok' || cc.auto === 'guideok') ? 'tapped' : cc.auto; if (!ccUsesCard() && !cc.useStored && cc.refs.length < 2) cc.mode = 'ref'; }
             else if (cc.mode === 'white') { cc.white = rgb; cc.whiteXY = { x, y }; cc.mode = 'sample'; }
             else { cc.refs.push({ x, y, rgb, v: '' }); }
             ccDraw(); ccRender();
@@ -2748,17 +2760,18 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccResult() {
             const box = document.getElementById('ccRes'); if (!box || !cc) return;
             cc.res = null;
-            let list, lists = null, sLab = cc.sample ? ccLab(ccNorm(cc.sample.rgb)) : null, note = '';
+            const wL = (cc.card && cc.card.wl != null) ? cc.card.wl : (window.__wl != null ? window.__wl : 1), SL = l => [l[0] * wL, l[1], l[2]];
+            let list, lists = null, sLab = cc.sample ? SL(ccLab(ccNorm(cc.sample.rgb))) : null, note = '';
             if (ccUsesCard()) {
                 const pts = cc.pointMode ? ccTapPts() : (cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null);
                 const sets = cc.card.sets || (cc.card.use ? [[cc.card.use]] : [null]);
-                const mk = set => pts ? ccRamp(pts.filter(q => !set || set.includes(q.row)).map(q => ({ v: q.v, lab: ccLab(ccNorm(q.rgb)) }))) : ccRamp(ccRows().filter(row => !set || set.includes(row)).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: ccLab(r.rgb) }))));
+                const mk = set => pts ? ccRamp(pts.filter(q => !set || set.includes(q.row)).map(q => ({ v: q.v, lab: SL(ccLab(ccNorm(q.rgb))) }))) : ccRamp(ccRows().filter(row => !set || set.includes(row)).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: SL(ccLab(r.rgb)) }))));
                 lists = sets.map(mk); list = lists[0];
                 if (!pts) note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).';
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
             } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
             if (!cc.sample || list.length < 2) { box.style.display = 'none'; return; }
-            const s = sLab;
+            let s = sLab;
             let best = null;
             const evalList = L => { let bb = null; for (let i = 0; i < L.length - 1; i++) {
                 const a = L[i].lab, b = L[i + 1].lab, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -2768,7 +2781,24 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             } return bb; };
             if (lists && lists.length > 1) { lists.forEach(L => { if (L.length < 2) return; const bb = evalList(L); if (!best || bb.dist < best.dist) { best = bb; list = L; } }); }
             else best = evalList(list);
-            const dec = COLOR_DEC[cc.k], minNZ = Math.min(...list.map(r => r.v).filter(v => v > 0)); let val = Number(best.v.toFixed(dec)); if (isFinite(minNZ) && best.v < minNZ * 0.5) val = 0;
+            const dec = COLOR_DEC[cc.k], minNZ = Math.min(...list.map(r => r.v).filter(v => v > 0));
+            const toVal = v => { let q = Number(v.toFixed(dec)); if (isFinite(minNZ) && v < minNZ * 0.5) q = 0; return q; };
+            let val = toVal(best.v), spread = '';
+            /* Stabilität: dieselbe Auswertung an 8 weiteren Stellen rund um den Tipp-Punkt, Ergebnis = Median */
+            if (cc.sample && ccUsesCard()) {
+                const cwid = cc.cw0 || cc.w / 3, rg = cwid * 0.07, vals = [best.v], keepS = s;
+                for (let k = 0; k < 8; k++) {
+                    const a = k * Math.PI / 4, rgb2 = ccMedRgb(cc.sample.x + Math.cos(a) * rg, cc.sample.y + Math.sin(a) * rg, cwid * 0.04);
+                    s = SL(ccLab(ccNorm(rgb2))); let b2 = null;
+                    if (lists && lists.length > 1) { lists.forEach(L => { if (L.length < 2) return; const bb = evalList(L); if (!b2 || bb.dist < b2.dist) b2 = bb; }); } else b2 = evalList(list);
+                    if (b2) vals.push(b2.v);
+                }
+                s = keepS; vals.sort((x, y) => x - y);
+                const med = vals[vals.length >> 1], lo = vals[1], hi = vals[vals.length - 2];
+                val = toVal(med);
+                if (hi - lo > 0) spread = `Streuung der Stellen in der Küvette: ${fmtNum(toVal(lo))} bis ${fmtNum(toVal(hi))}`;
+                cc.spreadHi = hi - lo;
+            }
             cc.res = val;
             const near = list.reduce((a, r) => ccDist(s, r.lab) < ccDist(s, a.lab) ? r : a, list[0]);
             let warn = note;
@@ -2776,7 +2806,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
             box.style.display = 'block';
-            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${spread ? `<div style="font-size:.74rem;opacity:.75">${spread}</div>` : ''}${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
         }
         function ccTake() {
             if (cc.res === null) return;

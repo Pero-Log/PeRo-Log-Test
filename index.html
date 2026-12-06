@@ -2363,6 +2363,24 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.sample = null; cc.sampleRing = false; cc.sampleCup = false; /* Probe immer selbst antippen, erst dann kommt das Ergebnis */
             cc.auto = (cc.auto === 'guide' ? 'guideok' : 'ok'); cc.mode = 'sample';
         }
+        /* Nullprobe: Foto von Wasser ohne Phosphat/Nitrat (mit Reagenz) -> Farbe merken, spätere Proben werden darauf bezogen */
+        function ccZeroGet(cid) { try { const o = JSON.parse(LS.getItem(PREFIX_ZERO + cid) || 'null'); return (o && Date.now() - o.t < 8 * 3600e3) ? o : null; } catch (e) { return null; } }
+        const PREFIX_ZERO = (typeof LS_PREFIX !== 'undefined' ? LS_PREFIX : '') + 'ccZero_';
+        function ccZeroUi() {
+            const el = document.getElementById('ccZeroBar'); if (!el || !cc) return;
+            if (!cc.card || cc.card.nobars || cc.card.use) { el.innerHTML = ''; return; }
+            const z = ccZeroGet(cc.cid), min = z ? Math.round((Date.now() - z.t) / 60000) : 0;
+            el.innerHTML = `<div class="cc-modes" style="margin-bottom:6px"><button type="button" class="cc-b${cc.zeroMode ? ' on' : ''}" onclick="ccSetZero(true)">① Nullprobe</button><button type="button" class="cc-b${cc.zeroMode ? '' : ' on'}" onclick="ccSetZero(false)">② Messprobe</button></div>
+            <div style="font-size:.74rem;opacity:.8;margin-bottom:8px">${cc.zeroMode ? 'Erst Wasser <b>ohne ' + escapeHtml(thresholds[cc.k].label) + '</b> (z. B. Osmosewasser) mit Reagenz ansetzen und fotografieren. Das ist dein Nullpunkt.' : (z ? '✓ Nullprobe gespeichert (vor ' + min + ' Min). Jetzt die echte Probe fotografieren, am besten am selben Platz im selben Licht. <a href="#" onclick="ccZeroClear();return false" style="color:inherit">Nullprobe löschen</a>' : 'Keine Nullprobe gespeichert – Messung ohne Korrektur.')}</div>`;
+        }
+        function ccSetZero(on) { if (!cc) return; cc.zeroMode = on; cc.sample = null; ccZeroUi(); ccDraw(); ccRender(); ccResult(); }
+        function ccZeroClear() { try { LS.removeItem(PREFIX_ZERO + cc.cid); } catch (e) {} cc.zeroMode = true; ccZeroUi(); if (cc.sample) ccResult(); }
+        function ccZeroSave() {
+            if (!cc || !cc.sample) return;
+            const lab = ccLab(ccNorm(cc.sample.rgb)); try { LS.setItem(PREFIX_ZERO + cc.cid, JSON.stringify({ lab, t: Date.now() })); } catch (e) {}
+            const k = cc.k, cid = cc.cid; openColor(k, cid); cc.zeroMode = false; ccZeroUi();
+            const f = document.getElementById('ccFile'); if (f) f.click();
+        }
         function openColor(k, cid) {
             if (k === 'iod' && !cid) { const sel = document.getElementById('meth_iod'), mm = sel ? sel.value : (methodMemory.iod || 'colombo'), hit = IOD_CIDS.find(x => x[1] === mm); cid = hit ? hit[0] : 'iod_col'; }
             if (!cid) cid = k;
@@ -2374,7 +2392,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             ov.innerHTML = `<div class="cc-box">
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
                 ${k === 'iod' ? `<div class="cc-modes" style="margin-bottom:8px">${IOD_CIDS.map(x => `<button type="button" class="cc-b${x[0] === cid ? ' on' : ''}" onclick="ccPickCard('${x[0]}')">${x[2]}</button>`).join('')}</div>` : ''}
-                
+                <div id="ccZeroBar"></div>
                 <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto aufnehmen / auswählen</button>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
                 <div class="cc-wrap"><canvas id="ccCv" class="cc-cv"></canvas><div id="ccPop" class="cc-pop" style="display:none"></div><div id="ccLoupe" class="cc-loupe" style="display:none"><canvas width="132" height="132"></canvas><i></i></div></div>
@@ -2384,8 +2402,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 <div class="cc-res" id="ccRes" style="display:none"></div>
                 <div class="cc-act" id="ccAct"></div>
             </div>`;
+            cc.zeroMode = !!(card && !card.nobars && !card.use && !ccZeroGet(cid));
             ccPtrInit();
-            ccRender();
+            ccRender(); ccZeroUi();
         }
         function ccClose() { ccCamClose(); const ov = document.getElementById('ccOv'); if (ov) { ov.style.display = 'none'; ov.innerHTML = ''; } cc = null; }
         function ccSetImage(img, guide) {
@@ -2402,7 +2421,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (rp) pre = { c: rp.c, cost: rp.cost };
                 if (q && rp && rp.cost < 26) {
                     const xs = q.map(p => p.x), ys = q.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), bw = x1 - x0, bh = y1 - y0, m = Math.max(bw, bh);
-                    const cx0 = Math.max(0, Math.round(x0 - 0.1 * m)), cx1 = Math.min(cc.w, Math.round(x1 + 0.1 * m)), cy0 = Math.max(0, Math.round(y0 - 0.4 * m)), cy1 = Math.min(cc.h, Math.round(y1 + 0.06 * m));
+                    const cx0 = Math.max(0, Math.round(x0 - 0.1 * m)), cx1 = Math.min(cc.w, Math.round(x1 + 0.1 * m)), cy0 = Math.max(0, Math.round(y0 - 0.95 * m)), cy1 = Math.min(cc.h, Math.round(y1 + 0.06 * m));
                     if (cx1 - cx0 > 150 && cy1 - cy0 > 150 && (cx1 - cx0) * (cy1 - cy0) < cc.w * cc.h * 0.92) {
                         const nc = document.createElement('canvas'); nc.width = cx1 - cx0; nc.height = cy1 - cy0;
                         nc.getContext('2d', { willReadFrequently: true }).drawImage(cc.src, cx0, cy0, nc.width, nc.height, 0, 0, nc.width, nc.height);
@@ -2771,7 +2790,10 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
             } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
             if (!cc.sample || list.length < 2) { box.style.display = 'none'; return; }
-            let s = sLab;
+            if (cc.zeroMode && cc.card && !cc.card.use) { cc.res = null; box.style.display = 'block'; box.innerHTML = `Nullprobe erkannt.<div style="font-size:.78rem;opacity:.8;margin-top:2px">Passt die Stelle in der Küvette (grünes P)? Dann speichern, danach kommt das Foto der echten Probe.</div>${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccZeroSave()">Als Nullprobe speichern</button>`; return; }
+            let s = sLab, zsh = [0, 0, 0], zinfo = '';
+            { const zo = cc.card && !cc.card.use ? ccZeroGet(cc.cid) : null, l0 = lists ? lists[0] : list, e0 = l0 && l0.find(r => r.v === 0);
+              if (zo && e0) { const zl = SL(zo.lab); zsh = [zl[0] - e0.lab[0], zl[1] - e0.lab[1], zl[2] - e0.lab[2]]; s = [s[0] - zsh[0], s[1] - zsh[1], s[2] - zsh[2]]; zinfo = 'Nullprobe berücksichtigt.'; } }
             let best = null;
             const evalList = L => { let bb = null; for (let i = 0; i < L.length - 1; i++) {
                 const a = L[i].lab, b = L[i + 1].lab, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -2789,7 +2811,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const cwid = cc.cw0 || cc.w / 3, rg = cwid * 0.07, vals = [best.v], keepS = s;
                 for (let k = 0; k < 8; k++) {
                     const a = k * Math.PI / 4, rgb2 = ccMedRgb(cc.sample.x + Math.cos(a) * rg, cc.sample.y + Math.sin(a) * rg, cwid * 0.04);
-                    s = SL(ccLab(ccNorm(rgb2))); let b2 = null;
+                    s = SL(ccLab(ccNorm(rgb2))); s = [s[0] - zsh[0], s[1] - zsh[1], s[2] - zsh[2]]; let b2 = null;
                     if (lists && lists.length > 1) { lists.forEach(L => { if (L.length < 2) return; const bb = evalList(L); if (!b2 || bb.dist < b2.dist) b2 = bb; }); } else b2 = evalList(list);
                     if (b2) vals.push(b2.v);
                 }
@@ -2806,7 +2828,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
             box.style.display = 'block';
-            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${spread ? `<div style="font-size:.74rem;opacity:.75">${spread}</div>` : ''}${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}${zinfo ? ' · ' + zinfo : ''}</div>${spread ? `<div style="font-size:.74rem;opacity:.75">${spread}</div>` : ''}${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
         }
         function ccTake() {
             if (cc.res === null) return;

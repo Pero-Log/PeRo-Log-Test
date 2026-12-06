@@ -2855,12 +2855,12 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const box = document.getElementById('ccRes'); if (!box || !cc) return;
             cc.res = null;
             const SL = l => l;
-            let list, lists = null, sLab = cc.sample ? SL(ccLab(ccNorm(cc.sample.rgb))) : null, note = '';
+            let list, lists = null, qpts = null, nbMax = 0, sLab = cc.sample ? SL(ccLab(ccNorm(cc.sample.rgb))) : null, note = '';
             if (ccUsesCard()) {
                 const pts = cc.pointMode ? ccTapPts() : (cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null);
                 const sets = cc.card.sets || (cc.card.use ? [[cc.card.use]] : [null]);
                 const mk = set => pts ? ccRamp(pts.filter(q => !set || set.includes(q.row)).map(q => ({ v: q.v, lab: SL(ccLab(ccNorm(q.rgb))) }))) : ccRamp(ccRows().filter(row => !set || set.includes(row)).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: SL(ccLab(r.rgb)) }))));
-                lists = sets.map(mk); list = lists[0];
+                lists = sets.map(mk); list = lists[0]; qpts = pts;
                 if (!pts) note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).';
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
             } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
@@ -2883,7 +2883,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const vals = [best.v], keepS = s, rg = cc.cup.r * 0.3;
                 for (let k = 0; k < 8; k++) {
                     const a = k * Math.PI / 4, rgb2 = ccMedRgb(cc.sample.x + Math.cos(a) * rg, cc.sample.y + Math.sin(a) * rg, cc.cup.r * 0.12);
-                    s = ccLab(ccNorm(rgb2)); let b2 = null;
+                    s = ccLab(ccNorm(rgb2)); nbMax = Math.max(nbMax, ccDist(s, keepS)); let b2 = null;
                     if (lists && lists.length > 1) { lists.forEach(L => { if (L.length < 2) return; const bb = evalList(L); if (!b2 || bb.dist < b2.dist) b2 = bb; }); } else b2 = evalList(list);
                     if (b2) vals.push(b2.v);
                 }
@@ -2895,8 +2895,25 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (best.dist > 20) warn = (warn ? warn + ' ' : '') + 'Die Probe passt schlecht zur Karte (anderes Licht oder falscher Farbton). Ergebnis nur grob.';
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
+            const qual = ccQuality(best, qpts, nbMax);
             box.style.display = 'block';
-            box.innerHTML = `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+            box.innerHTML = qual + `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+        }
+        /* Foto-Ampel: bewertet nach dem Foto, ob Licht, Karte und Messstelle zuverlässig sind */
+        function ccQuality(best, pts, nb) {
+            let bad = 0;
+            if (pts && cc.card) pts.forEach(q => { try { const tpl = cc.card[q.row][q.idx]; if (!tpl) return; if (ccDist(ccLab(ccNorm(q.rgb)), ccLab(tpl.rgb)) > 10) bad++; } catch (e) { } });
+            const wl = cc.white ? (cc.white[0] + cc.white[1] + cc.white[2]) / 3 : 200, red = [], yel = [];
+            if (best.dist > 20) red.push('Die Probenfarbe passt nicht zur Karte.'); else if (best.dist > 10) yel.push('Die Probenfarbe passt nur mittelmäßig zur Karte.');
+            if (bad >= 5) red.push('Fast alle Referenzfelder weichen stark ab (Licht oder Kamera).'); else if (bad >= 3) yel.push('Mehrere Referenzfelder weichen ab (Licht prüfen).');
+            if (wl < 80) red.push('Das Foto ist zu dunkel.'); else if (wl < 110) yel.push('Das Foto ist etwas dunkel.');
+            if (nb > 14) red.push('Die Messstelle ist sehr uneinheitlich (Spiegelung oder Schatten im Glas).'); else if (nb > 7) yel.push('Die Messstelle ist nicht ganz einheitlich (Spiegelung oder Schatten im Glas).');
+            if (cc.autoCost > 22) red.push('Die Karte wurde nicht sicher erkannt.');
+            const lvl = red.length ? 2 : yel.length ? 1 : 0, col = ['#2dffb3', '#ffcf4d', '#ff6b6b'][lvl], ic = ['🟢', '🟡', '🔴'][lvl];
+            const title = ['Foto gut – Ergebnis zuverlässig', 'Foto knapp – Ergebnis nur als Schätzung', 'Bitte neu fotografieren'][lvl];
+            const why = (lvl === 2 ? red.concat(yel) : yel).join(' ') || (bad ? 'Einzelne Referenzfelder weichen leicht ab, das ist unkritisch.' : '');
+            const again = lvl ? '<button type="button" class="cc-b" style="margin-top:6px" onclick="document.getElementById(\'ccFile\').click()">Neues Foto</button>' : '';
+            return `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;margin-bottom:10px"><div style="font-weight:700">${ic} ${title}</div>${why ? `<div style="font-size:.78rem;opacity:.85;margin-top:3px">${why}</div>` : ''}${again}</div>`;
         }
         function ccTake() {
             if (cc.res === null) return;

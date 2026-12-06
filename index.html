@@ -3075,6 +3075,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 rule('ca', /^Ca\s+([\d.,]+)\s*mg\/l/i);
                 rule('no3', /^NO\s?3\s+([\d.,]+)\s*mg\/l/i);
                 rule('po4', /^PO\s?4\s+([\d.,]+)\s*mg\/l/i);
+                rule('iod', /^I\s+(?:Jod\s+)?([\d.,]+)\s*µg\/l/i); if (v.iod != null) v.iod = String(+(parseFloat(v.iod) / 1000).toFixed(6)); /* ATI liefert µg/l, die App rechnet in mg/l */
             } else if (/Analysen\s*ID/i.test(txt) && /Referenzbereich/i.test(txt)) {
                 lab = 'Fauna Marin Lab';
                 const md = /Entnahmedatum:?\s*(\d{2}\.\d{2}\.\d{4})/.exec(txt); date = md ? iso(md[1]) : null;
@@ -3086,6 +3087,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 rule('mg', /^Magnesium\s+Mg\s+([\d.,]+)/);
                 rule('ca', /^Calcium\s+Ca\s+([\d.,]+)/);
                 for (const l of lines) { if (/^Nitrat\s+NO/.test(l)) { const r = firstDec(l.replace(/^Nitrat/, '')); if (r) { v.no3 = r; break; } } }
+                rule('iod', /^Iod\s*\(Gesamtiod[^)]*\)\s+I\s+([\d.,]+)\s/i); /* Fauna Marin: mg/l */
                 for (const l of lines) { if (/^ortho-Phosphat\s*\(/i.test(l) && !/:/.test(l)) { const r = firstDec(l.replace(/^ortho-Phosphat/i, '')); if (r) { v.po4 = r; break; } } }
             }
             return { lab, date, id, values: v };

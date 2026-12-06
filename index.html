@@ -2606,6 +2606,27 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 return { ...cup, x: nx, y: ny, rx: cup.x, ry: cup.y, refined: true };
             } catch (e) { return cup; }
         }
+        /* Klares Wasser: Glasboden (innere Fläche) als kleinen Kreis suchen, der innerhalb des Randkreises liegt */
+        function ccCupInner(cup, c4) {
+            try {
+                const cw = ccCardW(c4), sc = Math.min(1, 320 / Math.max(cc.w, cc.h)), w = Math.max(40, Math.round(cc.w * sc)), h = Math.max(40, Math.round(cc.h * sc));
+                const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cc.src, 0, 0, w, h);
+                const d = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h), G = new Float32Array(w * h);
+                for (let i = 0; i < w * h; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+                for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) { const i = yy * w + xx; G[i] = Math.hypot(L[i + 1] - L[i - 1], L[i + w] - L[i - w]); }
+                const at = (px, py) => { px = Math.round(px); py = Math.round(py); return (px < 1 || py < 1 || px >= w - 1 || py >= h - 1) ? -1 : G[py * w + px]; };
+                const cx = (cup.rx != null ? cup.rx : cup.x) * sc, cy = (cup.ry != null ? cup.ry : cup.y) * sc, R = cup.r * sc, cws = cw * sc;
+                let best = null, sum = 0, cnt = 0;
+                for (let dy = -0.2 * R; dy <= 0.7 * R; dy += 1) for (let dx = -0.4 * R; dx <= 0.4 * R; dx += 1) for (let r = 0.07 * cws; r <= 0.15 * cws; r += 1) {
+                    const arr = []; let bad = false;
+                    for (let k = 0; k < 32; k++) { const th = k * Math.PI / 16, v = at(cx + dx + Math.cos(th) * r, cy + dy + Math.sin(th) * r); if (v < 0) { bad = true; break; } arr.push(v); }
+                    if (bad) continue; arr.sort((a, b) => a - b); const sc2 = arr[Math.floor(arr.length * 0.45)]; sum += sc2; cnt++;
+                    if (!best || sc2 > best.s) best = { s: sc2, x: cx + dx, y: cy + dy, r };
+                }
+                if (!best || best.s < (sum / cnt) * 1.8 || best.s < 4) return null;
+                return { x: best.x / sc, y: best.y / sc, r: best.r / sc };
+            } catch (e) { return null; }
+        }
         /* Alles außerhalb der erkannten Karte weiß färben (Holz, Hintergrund verschwinden, wirkt auch durch das Glas) */
         function ccWhiteOut(c4, cup) {
             const g = cc.src.getContext('2d'), keep = document.createElement('canvas'); keep.width = cc.w; keep.height = cc.h; keep.getContext('2d').drawImage(cc.src, 0, 0); const mx = (c4[0].x + c4[1].x + c4[2].x + c4[3].x) / 4, my = (c4[0].y + c4[1].y + c4[2].y + c4[3].y) / 4, k = 1.015;
@@ -2652,7 +2673,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const wp = cc.card.white || [0.5, 0.82], w = ccHomography(c4)(wp[0], wp[1]); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
                 ccSnapTaps(taps, ccCardW(c4)); const w2 = ccSnapOne({ x: w.x, y: w.y }, ccCardW(c4), true); w.x = w2.x; w.y = w2.y;
                 cc.cw0 = ccCardW(c4); cc.cw0 = ccCardW(c4); cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
-                { let cup = cc.card.use ? null : ccCupAuto(c4); if (cup) cup = ccCupRefine(cup); if (cup) { if (cup.rx == null) { cup.rx = cup.x; cup.ry = cup.y; } let sx = cup.x, sy = cup.y; try { const mp = ccHomography(c4), a0 = mp(0.5, 0), a1 = mp(0.5, 0.1), L = Math.hypot(a1.x - a0.x, a1.y - a0.y) || 1; sx += (a1.x - a0.x) / L * cup.r * 0.3; sy += (a1.y - a0.y) / L * cup.r * 0.3; } catch (e) { } /* Glasboden liegt bei schräger Aufnahme etwas weiter zur Kartenmitte als die Randmitte */ cup.x = sx; cup.y = sy; cc.cup = cup; cc.sample = { x: sx, y: sy, rgb: ccMedRgb(sx, sy, cup.r * 0.2) }; cc.cupAuto = true; } }
+                { let cup = cc.card.use ? null : ccCupAuto(c4); if (cup) cup = ccCupRefine(cup); if (cup) { if (cup.rx == null) { cup.rx = cup.x; cup.ry = cup.y; } let sx = cup.x, sy = cup.y; if (!cup.refined) { const inn = ccCupInner(cup, c4); window.__inn = inn; if (inn) { sx = inn.x; sy = inn.y; } } cup.x = sx; cup.y = sy; cc.cup = cup; cc.sample = { x: sx, y: sy, rgb: ccMedRgb(sx, sy, cup.r * 0.2) }; cc.cupAuto = true; } }
             } catch (e) { window.__ccErr = String(e && e.stack || e); }
         }
         function ccTapPts() { return cc.ptTaps.length === ccN() ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }

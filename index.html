@@ -2652,8 +2652,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const wp = cc.card.white || [0.5, 0.82], w = ccHomography(c4)(wp[0], wp[1]); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
                 ccSnapTaps(taps, ccCardW(c4)); const w2 = ccSnapOne({ x: w.x, y: w.y }, ccCardW(c4), true); w.x = w2.x; w.y = w2.y;
                 cc.cw0 = ccCardW(c4); cc.cw0 = ccCardW(c4); cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
-                { let cup = cc.card.use ? null : ccCupAuto(c4); if (cup) cup = ccCupRefine(cup); if (cup) { cc.cup = cup; cc.sample = { x: cup.x, y: cup.y, rgb: ccMedRgb(cup.x, cup.y, cup.r * 0.2) }; cc.cupAuto = true; }
-                  if (!cc.card.use) { ccWhiteOut(c4, cup); cc.whiteOut = true; if (cup) cc.sample.rgb = ccMedRgb(cc.sample.x, cc.sample.y, cup.r * 0.2); cc.ptTaps.forEach(t => { t.rgb = ccAvg(t.x, t.y, Math.max(2, Math.round(cc.cw0 * 0.02))); }); cc.white = ccAvg(cc.whiteXY.x, cc.whiteXY.y); } }
+                { let cup = cc.card.use ? null : ccCupAuto(c4); if (cup) cup = ccCupRefine(cup); if (cup) { if (cup.rx == null) { cup.rx = cup.x; cup.ry = cup.y; } let sx = cup.x, sy = cup.y; try { const mp = ccHomography(c4), a0 = mp(0.5, 0), a1 = mp(0.5, 0.1), L = Math.hypot(a1.x - a0.x, a1.y - a0.y) || 1; sx += (a1.x - a0.x) / L * cup.r * 0.3; sy += (a1.y - a0.y) / L * cup.r * 0.3; } catch (e) { } /* Glasboden liegt bei schräger Aufnahme etwas weiter zur Kartenmitte als die Randmitte */ cup.x = sx; cup.y = sy; cc.cup = cup; cc.sample = { x: sx, y: sy, rgb: ccMedRgb(sx, sy, cup.r * 0.2) }; cc.cupAuto = true; } }
             } catch (e) { window.__ccErr = String(e && e.stack || e); }
         }
         function ccTapPts() { return cc.ptTaps.length === ccN() ? cc.ptTaps.map(t => ({ v: t.v, row: t.row, idx: t.idx, x: t.x, y: t.y, rgb: t.rgb })) : null; }
@@ -2745,7 +2744,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             { const seen = {}; (cc.ptTaps || []).forEach(t => { const k = (t.row === 'alt' ? 'high' : t.row) + '|' + t.v, first = !seen[k]; seen[k] = 1; mark(t, first ? String(t.v).replace('.', ',') : '', '#5cc9de', Math.max(4, R * 0.4)); }); }
             if (cc.pointMode && cc.white) { /* Weiß wird nur als Wert gespeichert */ }
             cc.refs.forEach((p, i) => mark(p, String(i + 1), '#ffd23f'));
-            if (cc.sample && cc.cup) { g.lineWidth = 3; g.strokeStyle = '#000'; g.beginPath(); g.arc(cc.cup.rx != null ? cc.cup.rx : cc.sample.x, cc.cup.ry != null ? cc.cup.ry : cc.sample.y, cc.cup.r, 0, 7); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#2dffb3'; g.setLineDash([6, 5]); g.beginPath(); g.arc(cc.cup.rx != null ? cc.cup.rx : cc.sample.x, cc.cup.ry != null ? cc.cup.ry : cc.sample.y, cc.cup.r, 0, 7); g.stroke(); g.setLineDash([]); }
+            if (cc.sample && cc.cup) { const mr = cc.cup.r * 0.55; g.lineWidth = 3; g.strokeStyle = '#000'; g.beginPath(); g.arc(cc.sample.x, cc.sample.y, mr, 0, 7); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#2dffb3'; g.setLineDash([6, 5]); g.beginPath(); g.arc(cc.sample.x, cc.sample.y, mr, 0, 7); g.stroke(); g.setLineDash([]); }
             if (cc.sample) mark(cc.sample, 'P', '#2dffb3');
         }
         function ccMode(m) { cc.mode = m; ccRender(); }
@@ -2783,7 +2782,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             else if (!has) hint.innerHTML = useCard ? CC_SKETCH + '<div><b>So gelingt das Foto:</b><br>• Küvette <b>oben in den weißen Streifen</b> stellen, nicht auf die Farbfelder.<br>• <b>Ganze Karte</b> im Bild, von oben.<br>• <b>Gutes, gleichmäßiges Licht</b> (Tageslicht oder helle Lampe, kein Blitz, keine harten Schatten).<br>• Danach prüfst du die automatisch gesetzten Punkte (Farbfelder, Weißabgleich) und tippst die Mitte der Küvette.</div>' : 'Foto vom Test machen: Küvette direkt neben der Farbkarte, flach von oben, Tageslicht, keine Reflexe.';
             else if (cc.pointMode && cc.mode === 'points') { const st = ccPtList()[cc.ptTaps.length]; hint.innerHTML = st ? `Tippe auf die <b>Mitte von Feld ${fmtNum(st.v)}</b> (${ccRowTxt(st.row)}). Schritt ${cc.ptTaps.length + 1} von ${ccN()}.` : ''; }
             else if (cc.pointMode && cc.mode === 'white') hint.innerHTML = 'Jetzt <b>Weißabgleich</b>: tippe auf eine <b>weiße Stelle der Karte</b> (nicht im Schatten, nicht auf der Küvette).';
-            else if (cc.pointMode && cc.mode === 'sample' && cc.cupAuto && cc.sample && cc.cup && !cc.cup.manual) hint.innerHTML = '✓ Karte, Punkte und <b>Küvettenmitte</b> automatisch gesetzt (gestrichelter Kreis). Gemessen wird in der Mitte und an 8 Punkten rundherum (Median). Stimmt der Kreis nicht, tippe die Küvettenmitte selbst an.';
+            else if (cc.pointMode && cc.mode === 'sample' && cc.cupAuto && cc.sample && cc.cup && !cc.cup.manual) hint.innerHTML = '✓ Karte, Punkte und <b>Küvettenmitte</b> automatisch gesetzt Gemessen wird der Mittelpunkt P und die Fläche darum (Median, gestrichelter Kreis). Stimmt die Stelle nicht, tippe die Küvettenmitte selbst an.';
             else if (cc.pointMode && cc.mode === 'sample' && cc.autoPts && !cc.sample) hint.innerHTML = '✓ Referenzfelder und Weißabgleich automatisch gesetzt. <b>Prüfe die Punkte</b>: ein falscher Punkt lässt sich gedrückt halten und verschieben. Dann <b>tippe auf die Mitte der Küvette</b>.';
             else if (cc.pointMode && cc.mode === 'sample') hint.innerHTML = cc.sample ? 'Probe gesetzt. Stimmt die Stelle nicht, tippe die Küvettenmitte erneut.' : 'Zum Schluss: tippe auf die <b>Mitte der Küvette</b>. Danach kommt das Ergebnis.';
             else if (useCard && cc.mode === 'sample' && (cc.auto === 'ok' || cc.auto === 'guideok') && !cc.sample) hint.innerHTML = '✓ Karte erkannt. Prüfe die <b>rosa Ecken</b> (müssen an den äußeren Balkenenden liegen). Dann <b>tippe auf die Mitte der Küvette</b> im Foto. Danach kommt das Ergebnis.';
@@ -2860,7 +2859,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             let val = toVal(best.v);
             /* Konstanz: gleiche Auswertung an 8 Messpunkten rund um den Küvettenmittelpunkt, Ergebnis = Median aus allen 9 */
             if (cc.sample && cc.cup && ccUsesCard()) {
-                const vals = [best.v], keepS = s, rg = cc.cup.r * 0.25;
+                const vals = [best.v], keepS = s, rg = cc.cup.r * 0.3;
                 for (let k = 0; k < 8; k++) {
                     const a = k * Math.PI / 4, rgb2 = ccMedRgb(cc.sample.x + Math.cos(a) * rg, cc.sample.y + Math.sin(a) * rg, cc.cup.r * 0.12);
                     s = ccLab(ccNorm(rgb2)); let b2 = null;

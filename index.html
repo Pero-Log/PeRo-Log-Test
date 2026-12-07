@@ -2427,7 +2427,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         /* ---- Kamera in der App mit festem Raster: Karte und Glas immer an derselben Stelle, immer derselbe Abstand ---- */
         let ccStream = null, ccLive = null;
-        const CC_G = { x0: 0.173, x1: 0.820, y0: 0.335, y1: 0.777, cupY: 0.4175, cupR: 0.0777, tw: 0.652, bw: 0.636 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
+        const CC_G = { x0: 0.196, x1: 0.797, y0: 0.373, y1: 0.813, cupY: 0.4175, cupR: 0.0777, tw: 0.606, bw: 0.600 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
         function ccCamClose() { if (ccLive) { clearTimeout(ccLive.timer); ccLive = null; } if (ccStream) { ccStream.getTracks().forEach(t => t.stop()); ccStream = null; } const o = document.getElementById('ccCam'); if (o) o.remove(); }
         async function ccCamOpen() {
             const hint = document.getElementById('ccHint');

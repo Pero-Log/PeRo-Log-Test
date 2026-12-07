@@ -2427,7 +2427,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         /* ---- Kamera in der App mit festem Raster: Karte und Glas immer an derselben Stelle, immer derselbe Abstand ---- */
         let ccStream = null, ccLive = null;
-        const CC_G = { x0: 0.10, x1: 0.90, y0: 0.288, y1: 0.828, cupY: 0.288, cupR: 0.194 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
+        const CC_G = { x0: 0.10, x1: 0.90, y0: 0.288, y1: 0.828, cupY: 0.354, cupR: 0.12 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
         function ccCamClose() { if (ccLive) { clearTimeout(ccLive.timer); ccLive = null; } if (ccStream) { ccStream.getTracks().forEach(t => t.stop()); ccStream = null; } const o = document.getElementById('ccCam'); if (o) o.remove(); }
         async function ccCamOpen() {
             const hint = document.getElementById('ccHint');
@@ -2435,9 +2435,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             ccCamClose();
             const o = document.createElement('div'); o.id = 'ccCam'; o.className = 'cc-cam';
             const bh = Math.max(200, Math.min(innerHeight - 190, innerWidth * 4 / 3)), bw = Math.round(bh * 0.75);
-            o.innerHTML = `<div class="cc-cam-top" id="ccCamTop">Karte in den Rahmen legen, Glas in den Kreis stellen.</div>
-                <div id="ccBox" style="position:absolute;left:50%;top:calc(max(14px, env(safe-area-inset-top)) + 64px);transform:translateX(-50%);width:${bw}px;height:${Math.round(bh)}px;overflow:hidden;border-radius:10px;background:#111">
-                    <video id="ccVid" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+            o.innerHTML = `<div class="cc-cam-top" id="ccCamTop">Karte in den Rahmen legen, Küvette in den Kreis stellen.</div>
+                <div id="ccBox" style="position:absolute;left:${Math.round((innerWidth - bw) / 2)}px;top:calc(max(14px, env(safe-area-inset-top)) + 64px);width:${bw}px;height:${Math.round(bh)}px;background:#111">
+                    <video id="ccVid" autoplay playsinline muted webkit-playsinline style="position:absolute;left:0;top:0;width:${bw}px;height:${Math.round(bh)}px;object-fit:cover;background:#000"></video>
                     <svg id="ccGuide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${Math.round(bh)}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
                 </div>
                 <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><span style="width:96px"></span></div>`;
@@ -2446,8 +2446,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             try {
                 ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
             } catch (e) { ccCamClose(); document.getElementById('ccFile').click(); return; }
-            const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { }
-            ccLive = { timer: null, ok: false }; ccLiveStep();
+            const v = document.getElementById('ccVid'); v.muted = true; v.playsInline = true; v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { }
+            ccLive = { timer: null, ok: false, t0: Date.now() }; ccLiveStep();
         }
         function ccGuideDraw(ok) {
             const sv = document.getElementById('ccGuide'); if (!sv) return;
@@ -2462,6 +2462,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccLiveStep() {
             if (!ccLive) return;
             const v = document.getElementById('ccVid'), bx = document.getElementById('ccBox'); if (!v || !bx) return;
+            if (!v.videoWidth && Date.now() - ccLive.t0 > 2500) { const tp = document.getElementById('ccCamTop'); if (tp) tp.innerHTML = 'Die Kamera liefert kein Bild. Tippe auf Abbrechen und wähle „Foto aus der Galerie wählen“.'; }
             let msg = 'Karte noch nicht erkannt: ganze Karte von oben in den Rahmen legen (schwarze Balken sichtbar, kein starker Schatten).', ok = false;
             if (v.videoWidth && cc && cc.card) {
                 try {
@@ -2486,7 +2487,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                         else if (skew > 0.05) msg = 'Handy gerader halten: genau von oben auf die Karte schauen.';
                         else if (rot > 4) msg = 'Handy leicht drehen: die Karte muss gerade im Rahmen liegen.';
                         else if (Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04) msg = (dx > 0.04 ? 'Handy nach rechts' : dx < -0.04 ? 'Handy nach links' : dy > 0.04 ? 'Handy nach unten' : 'Handy nach oben') + ' bewegen: Karte in den Rahmen schieben.';
-                        else { ok = true; msg = '✓ Passt. Glas in den Kreis stellen (Mitte des Kreises), dann aufnehmen.'; }
+                        else { ok = true; msg = '✓ Passt. Küvette (3 cm) in den Kreis stellen, dann aufnehmen.'; }
                     }
                 } catch (e) { ok = false; }
             }

@@ -2427,7 +2427,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         /* ---- Kamera in der App mit festem Raster: Karte und Glas immer an derselben Stelle, immer derselbe Abstand ---- */
         let ccStream = null, ccLive = null;
-        const CC_G = { x0: 0.10, x1: 0.90, y0: 0.288, y1: 0.828, cupY: 0.354, cupR: 0.12 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
+        const CC_G = { x0: 0.10, x1: 0.90, y0: 0.288, y1: 0.828, cupY: 0.390, cupR: 0.096 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
         function ccCamClose() { if (ccLive) { clearTimeout(ccLive.timer); ccLive = null; } if (ccStream) { ccStream.getTracks().forEach(t => t.stop()); ccStream = null; } const o = document.getElementById('ccCam'); if (o) o.remove(); }
         async function ccCamOpen() {
             const hint = document.getElementById('ccHint');
@@ -2440,11 +2440,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                     <video id="ccVid" autoplay playsinline muted webkit-playsinline style="position:absolute;left:0;top:0;width:${bw}px;height:${Math.round(bh)}px;object-fit:cover;background:#000"></video>
                     <svg id="ccGuide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${Math.round(bh)}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
                 </div>
-                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><span style="width:96px"></span></div>`;
+                <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><button type="button" class="cc-cam-b" style="width:96px;font-size:.7rem" onclick="ccCamClose();document.getElementById('ccFile').click()">Handy-Kamera</button></div>`;
             document.body.appendChild(o);
             ccGuideDraw(false);
             try {
-                ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+                ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
             } catch (e) { ccCamClose(); document.getElementById('ccFile').click(); return; }
             const v = document.getElementById('ccVid'); v.muted = true; v.playsInline = true; v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { }
             ccLive = { timer: null, ok: false, t0: Date.now() }; ccLiveStep();
@@ -2463,7 +2463,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (!ccLive) return;
             const v = document.getElementById('ccVid'), bx = document.getElementById('ccBox'); if (!v || !bx) return;
             if (!v.videoWidth && Date.now() - ccLive.t0 > 2500) { const tp = document.getElementById('ccCamTop'); if (tp) tp.innerHTML = 'Die Kamera liefert kein Bild. Tippe auf Abbrechen und wähle „Foto aus der Galerie wählen“.'; }
-            let msg = 'Karte noch nicht erkannt: ganze Karte von oben in den Rahmen legen (schwarze Balken sichtbar, kein starker Schatten).', ok = false;
+            let dark = false;
+            if (v.videoWidth) { try { const t = document.createElement('canvas'); t.width = 32; t.height = 24; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let m = 0; for (let i = 0; i < d.length; i += 4) m += d[i] + d[i + 1] + d[i + 2]; ccLive.lum = m / (d.length / 4 * 3); dark = ccLive.lum < 12; } catch (e) { } }
+            let msg = dark ? 'Das Kamerabild ist schwarz oder fast schwarz. Kamera nicht verdeckt? Mehr Licht? Sonst unten „Handy-Kamera“ tippen.' : 'Karte noch nicht erkannt: ganze Karte von oben in den Rahmen legen (schwarze Balken sichtbar, kein starker Schatten).', ok = false;
             if (v.videoWidth && cc && cc.card) {
                 try {
                     const lw = 400, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;

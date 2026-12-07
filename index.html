@@ -2377,8 +2377,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
                 ${k === 'iod' ? `<div class="cc-modes" style="margin-bottom:8px">${IOD_CIDS.map(x => `<button type="button" class="cc-b${x[0] === cid ? ' on' : ''}" onclick="ccPickCard('${x[0]}')">${x[2]}</button>`).join('')}</div>` : ''}
                 
-                <button type="button" class="cc-b pri" onclick="document.getElementById('ccFile').click()">Foto aufnehmen / auswählen</button>
-                <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
+                <button type="button" class="cc-b pri" onclick="ccCamOpen()">Foto aufnehmen</button>
+                <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)"><div style="text-align:center;margin-top:4px"><a href="#" style="font-size:.74rem;opacity:.7;color:inherit" onclick="document.getElementById('ccFile').click();return false">oder Foto aus der Galerie wählen</a></div>
                 <div class="cc-wrap"><canvas id="ccCv" class="cc-cv"></canvas><div id="ccPop" class="cc-pop" style="display:none"></div><div id="ccLoupe" class="cc-loupe" style="display:none"><canvas width="132" height="132"></canvas><i></i></div></div>
                 <div class="cc-modes" id="ccModes"></div>
                 <div class="cc-hint" id="ccHint"></div>
@@ -2425,84 +2425,81 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             img.onerror = () => { const h = document.getElementById('ccHint'); if (h) h.textContent = 'Das Bild konnte nicht gelesen werden.'; };
             img.src = url; inp.value = '';
         }
-        /* ---- eigene Kamera mit Live-Kartenerkennung ---- */
+        /* ---- Kamera in der App mit festem Raster: Karte und Glas immer an derselben Stelle, immer derselbe Abstand ---- */
         let ccStream = null, ccLive = null;
+        const CC_G = { x0: 0.10, x1: 0.90, y0: 0.288, y1: 0.828, cupY: 0.288, cupR: 0.194 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
         function ccCamClose() { if (ccLive) { clearTimeout(ccLive.timer); ccLive = null; } if (ccStream) { ccStream.getTracks().forEach(t => t.stop()); ccStream = null; } const o = document.getElementById('ccCam'); if (o) o.remove(); }
         async function ccCamOpen() {
             const hint = document.getElementById('ccHint');
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { if (hint) hint.textContent = 'Die Kamera ist hier nicht verfügbar. Bitte „Foto auswählen / aufnehmen“ nutzen.'; return; }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { document.getElementById('ccFile').click(); return; }
             ccCamClose();
             const o = document.createElement('div'); o.id = 'ccCam'; o.className = 'cc-cam';
-            o.innerHTML = `<video id="ccVid" autoplay playsinline muted></video>
-                <svg id="ccLiveSvg" class="cc-live" xmlns="http://www.w3.org/2000/svg"><polygon id="ccLivePoly" points="" fill="rgba(45,255,179,0.10)" stroke="#2dffb3" stroke-width="3" style="display:none"/><circle id="ccLiveRing" r="30" fill="none" stroke="#2dffb3" stroke-width="3" stroke-dasharray="7 6" style="display:none"/><text id="ccLiveTxt" fill="#2dffb3" font-size="13" font-weight="700" text-anchor="middle" style="display:none">Küvette</text></svg>
-                <div class="cc-cam-top" id="ccCamTop">Auf gutes, gleichmäßiges Licht achten (keine Schatten, kein Blitz). Ganze Karte von oben ins Bild halten.</div>
+            const bh = Math.max(200, Math.min(innerHeight - 190, innerWidth * 4 / 3)), bw = Math.round(bh * 0.75);
+            o.innerHTML = `<div class="cc-cam-top" id="ccCamTop">Karte in den Rahmen legen, Glas in den Kreis stellen.</div>
+                <div id="ccBox" style="position:absolute;left:50%;top:calc(max(14px, env(safe-area-inset-top)) + 64px);transform:translateX(-50%);width:${bw}px;height:${Math.round(bh)}px;overflow:hidden;border-radius:10px;background:#111">
+                    <video id="ccVid" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+                    <svg id="ccGuide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${Math.round(bh)}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+                </div>
                 <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><span style="width:96px"></span></div>`;
             document.body.appendChild(o);
+            ccGuideDraw(false);
             try {
                 ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-            } catch (e) { ccCamClose(); if (hint) hint.textContent = 'Kamera-Zugriff nicht erlaubt oder nicht möglich. Erlaube die Kamera für diese Seite oder nutze „Foto auswählen / aufnehmen“.'; return; }
-            const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) {}
-                        ccLive = { timer: null, ok: false, last: null, dark: false, torch: false }; ccLiveStep();
+            } catch (e) { ccCamClose(); document.getElementById('ccFile').click(); return; }
+            const v = document.getElementById('ccVid'); v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { }
+            ccLive = { timer: null, ok: false }; ccLiveStep();
         }
-        async function ccTorchToggle() {
-            try { const tr = ccStream.getVideoTracks()[0]; ccLive.torch = !ccLive.torch; await tr.applyConstraints({ advanced: [{ torch: ccLive.torch }] }); } catch (e) { ccLive.torch = false; }
-            const b = document.getElementById('ccTorch'); if (b) b.style.background = ccLive.torch ? 'rgba(255,230,120,0.35)' : '';
+        function ccGuideDraw(ok) {
+            const sv = document.getElementById('ccGuide'); if (!sv) return;
+            const vb = sv.viewBox.baseVal, W = vb.width, H = vb.height, col = ok ? '#2dffb3' : '#ffffff', g = CC_G;
+            const x0 = g.x0 * W, x1 = g.x1 * W, y0 = g.y0 * H, y1 = g.y1 * H, L = Math.min(W, H) * 0.07, cx = W / 2, cy = g.cupY * H, r = g.cupR * W;
+            const corner = (x, y, dx, dy) => `<path d="M${x + dx * L},${y} L${x},${y} L${x},${y + dy * L}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
+            sv.innerHTML = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="${ok ? 'rgba(45,255,179,0.08)' : 'none'}" stroke="${col}" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 5"/>`
+                + corner(x0, y0, 1, 1) + corner(x1, y0, -1, 1) + corner(x0, y1, 1, -1) + corner(x1, y1, -1, -1)
+                + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="2.5" stroke-dasharray="8 6"/>`
+                + `<line x1="${cx - 8}" y1="${cy}" x2="${cx + 8}" y2="${cy}" stroke="${col}" stroke-opacity=".7" stroke-width="2"/><line x1="${cx}" y1="${cy - 8}" x2="${cx}" y2="${cy + 8}" stroke="${col}" stroke-opacity=".7" stroke-width="2"/>`;
         }
         function ccLiveStep() {
             if (!ccLive) return;
-            const v = document.getElementById('ccVid'), o = document.getElementById('ccCam'); if (!v || !o) return;
-            let ok = false, poly = null, ring = null;
+            const v = document.getElementById('ccVid'), bx = document.getElementById('ccBox'); if (!v || !bx) return;
+            let msg = 'Karte noch nicht erkannt: ganze Karte von oben in den Rahmen legen (schwarze Balken sichtbar, kein starker Schatten).', ok = false;
             if (v.videoWidth && cc && cc.card) {
                 try {
                     const lw = 400, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;
                     lt.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, lw, lh);
-                    { const dd = lt.getContext('2d').getImageData(0, 0, lw, lh).data; let mx = 0, hs = new Array(256).fill(0); for (let i = 0; i < dd.length; i += 16) { const m = Math.max(dd[i], dd[i + 1], dd[i + 2]); hs[m]++; } let ac = 0, tot = dd.length / 16; for (let q = 255; q >= 0; q--) { ac += hs[q]; if (ac >= tot * 0.05) { mx = q; break; } } ccLive.dark = mx < 110; }
                     const keep = { src: cc.src, w: cc.w, h: cc.h, data: cc.data };
                     cc.src = lt; cc.w = lw; cc.h = lh; cc.data = null;
                     let q = null; try { q = ccAutoQuad(lt, 400); } catch (e) { q = null; }
-                    if (!q) { cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data; }
-                    else {
-                        const pick = ccPickRot(q), rep = pick ? ccRepair(pick.c) : null;
-                        let good = false, c4 = null, map = null;
-                        if (rep && rep.cost < 22) { c4 = rep.c; const sd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), asp = (sd(c4[0], c4[1]) + sd(c4[3], c4[2])) / (sd(c4[0], c4[3]) + sd(c4[1], c4[2])); good = asp > 0.9 && asp < 1.35; map = good ? ccHomography(c4) : null; }
-                        let cupPt = null; if (good) { try { const cp = ccFindCup(c4); if (cp) cupPt = { x: cp.x, y: cp.y }; } catch (e) { cupPt = null; } }
-                        cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data;
-                        if (good && map) {
-                            const r = o.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2, f = vw / lw;
-                            const S = p => ({ x: p.x * f * s + ox, y: p.y * f * s + oy });
-                            poly = c4.map(S); const rc = S(map(0.5, 0.155)), wd = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y); ring = { x: rc.x, y: rc.y, r: wd * 0.12 };
-                            ok = true;
-                        }
+                    let c4 = null;
+                    if (q) { const pick = ccPickRot(q), rep = pick ? ccRepair(pick.c) : null; if (rep && rep.cost < 22) c4 = rep.c; }
+                    cc.src = keep.src; cc.w = keep.w; cc.h = keep.h; cc.data = keep.data;
+                    if (c4) {
+                        const r = bx.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, sc = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2, f = vw / lw;
+                        const P = c4.map(p => ({ x: p.x * f * sc + ox, y: p.y * f * sc + oy })), d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+                        const top = d(P[0], P[1]), bot = d(P[3], P[2]), lef = d(P[0], P[3]), rig = d(P[1], P[2]), wd = (top + bot) / 2, g = CC_G;
+                        const cxm = (P[0].x + P[1].x + P[2].x + P[3].x) / 4, cym = (P[0].y + P[1].y + P[2].y + P[3].y) / 4;
+                        const ratio = wd / ((g.x1 - g.x0) * r.width), dx = (cxm - r.width * (g.x0 + g.x1) / 2) / r.width, dy = (cym - r.height * (g.y0 + g.y1) / 2) / r.height;
+                        const skew = Math.max(Math.abs(top - bot) / Math.max(top, bot), Math.abs(lef - rig) / Math.max(lef, rig)), ang = Math.abs(Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x) * 180 / Math.PI);
+                        const rot = Math.min(ang, Math.abs(ang - 90), Math.abs(ang - 180));
+                        if (ratio < 0.90) msg = 'Näher ran: die Karte soll den Rahmen ausfüllen.';
+                        else if (ratio > 1.10) msg = 'Weiter weg: die Karte ist zu groß im Bild.';
+                        else if (skew > 0.05) msg = 'Handy gerader halten: genau von oben auf die Karte schauen.';
+                        else if (rot > 4) msg = 'Handy leicht drehen: die Karte muss gerade im Rahmen liegen.';
+                        else if (Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04) msg = (dx > 0.04 ? 'Handy nach rechts' : dx < -0.04 ? 'Handy nach links' : dy > 0.04 ? 'Handy nach unten' : 'Handy nach oben') + ' bewegen: Karte in den Rahmen schieben.';
+                        else { ok = true; msg = '✓ Passt. Glas in den Kreis stellen (Mitte des Kreises), dann aufnehmen.'; }
                     }
                 } catch (e) { ok = false; }
             }
-            if (ok) { const lp = ccLive.last;
-                if (lp) { const dm = Math.max(...poly.map((p, i) => Math.hypot(p.x - lp.poly[i].x, p.y - lp.poly[i].y)));
-                    if (dm < 14) { poly = lp.poly; ring = lp.ring; }
-                    else { poly = poly.map((p, i) => ({ x: lp.poly[i].x * 0.7 + p.x * 0.3, y: lp.poly[i].y * 0.7 + p.y * 0.3 })); ring = { x: lp.ring.x * 0.7 + ring.x * 0.3, y: lp.ring.y * 0.7 + ring.y * 0.3, r: lp.ring.r * 0.7 + ring.r * 0.3 }; } }
-                ccLive.last = { poly, ring, t: Date.now() }; }
-            else if (ccLive.last && Date.now() - ccLive.last.t < 12000) { poly = ccLive.last.poly; ring = ccLive.last.ring; ok = true; }
-            ccLive.ok = ok;
-            const pl = document.getElementById('ccLivePoly'), rg = document.getElementById('ccLiveRing'), tx = document.getElementById('ccLiveTxt'), top = document.getElementById('ccCamTop'), sh = document.getElementById('ccShot'), sv = document.getElementById('ccLiveSvg');
-            if (pl && rg && tx) {
-                if (ok) {
-                    const r = o.getBoundingClientRect(); sv.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
-                    pl.setAttribute('points', poly.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')); pl.style.display = '';
-                    rg.setAttribute('cx', ring.x); rg.setAttribute('cy', ring.y); rg.setAttribute('r', ring.r); rg.style.display = '';
-                    tx.setAttribute('x', ring.x); tx.setAttribute('y', ring.y + 5); tx.style.display = '';
-                    top.innerHTML = '✓ Karte im Bild. Küvette oben in den Kreis stellen, Farbfelder sichtbar lassen, dann aufnehmen. Die Punkte tippst du danach.';
-                    sh.style.borderColor = '#2dffb3';
-                } else {
-                    pl.style.display = 'none'; rg.style.display = 'none'; tx.style.display = 'none';
-                    top.innerHTML = 'Karte noch nicht erkannt: <b>ganze Karte</b> von oben ins Bild halten (schwarze Balken sichtbar, kein starker Schatten).';
-                    sh.style.borderColor = '#fff';
-                }
-            }
-            ccLive.timer = setTimeout(ccLiveStep, 300);
+            ccLive.ok = ok; ccGuideDraw(ok);
+            const top = document.getElementById('ccCamTop'), sh = document.getElementById('ccShot');
+            if (top) top.innerHTML = msg; if (sh) sh.style.borderColor = ok ? '#2dffb3' : '#fff';
+            ccLive.timer = setTimeout(ccLiveStep, 350);
         }
         function ccCamShot() {
-            const v = document.getElementById('ccVid'); if (!v || !v.videoWidth) return;
-            const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+            const v = document.getElementById('ccVid'), bx = document.getElementById('ccBox'); if (!v || !v.videoWidth || !bx) return;
+            const r = bx.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, sc = Math.max(r.width / vw, r.height / vh);
+            const sw = r.width / sc, sh = r.height / sc, sx = (vw - sw) / 2, sy = (vh - sh) / 2;
+            const cv = document.createElement('canvas'); cv.width = Math.round(sw); cv.height = Math.round(sh); cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
             ccCamClose(); ccSetImage(cv, null);
         }
         /* Alle Punkte selbst antippen: 8 Farbfelder, Weißabgleich, Küvette – ganz ohne Ecken */
@@ -2672,7 +2669,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 if (taps.some(t => !t)) return;
                 const wp = cc.card.white || [0.5, 0.82], w = ccHomography(c4)(wp[0], wp[1]); if (w.x < 0 || w.y < 0 || w.x >= cc.w || w.y >= cc.h) return;
                 ccSnapTaps(taps, ccCardW(c4)); const w2 = ccSnapOne({ x: w.x, y: w.y }, ccCardW(c4), true); w.x = w2.x; w.y = w2.y;
-                cc.cw0 = ccCardW(c4); cc.cw0 = ccCardW(c4); cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
+                cc.cw0 = ccCardW(c4); cc.q4 = c4; cc.ptTaps = taps; cc.whiteXY = { x: w.x, y: w.y }; cc.white = ccAvg(w.x, w.y); cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = rp.cost;
                 { let cup = cc.card.use ? null : ccCupAuto(c4); if (cup) cup = ccCupRefine(cup); if (cup) { if (cup.rx == null) { cup.rx = cup.x; cup.ry = cup.y; } let sx = cup.x, sy = cup.y; if (!cup.refined) { const inn = ccCupInner(cup, c4); window.__inn = inn; if (inn) { sx = inn.x; sy = inn.y; } } cup.x = sx; cup.y = sy; cc.cup = cup; cc.sample = { x: sx, y: sy, rgb: ccMedRgb(sx, sy, cup.r * 0.2) }; cc.cupAuto = true; } }
             } catch (e) { window.__ccErr = String(e && e.stack || e); }
         }
@@ -2855,12 +2852,12 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const box = document.getElementById('ccRes'); if (!box || !cc) return;
             cc.res = null;
             const SL = l => l;
-            let list, lists = null, qpts = null, nbMax = 0, sLab = cc.sample ? SL(ccLab(ccNorm(cc.sample.rgb))) : null, note = '';
+            let list, lists = null, qpts = null, qcov = [], nbMax = 0, sLab = cc.sample ? SL(ccLab(ccNorm(cc.sample.rgb))) : null, note = '';
             if (ccUsesCard()) {
                 const pts = cc.pointMode ? ccTapPts() : (cc.corners.length === 4 ? ccSwatchPts(cc.corners) : null);
                 const sets = cc.card.sets || (cc.card.use ? [[cc.card.use]] : [null]);
-                const mk = set => pts ? ccRamp(pts.filter(q => !set || set.includes(q.row)).map(q => ({ v: q.v, lab: SL(ccLab(ccNorm(q.rgb))) }))) : ccRamp(ccRows().filter(row => !set || set.includes(row)).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: SL(ccLab(r.rgb)) }))));
-                lists = sets.map(mk); list = lists[0]; qpts = pts;
+                const mk = set => pts ? ccRamp(pts.filter(q => (!set || set.includes(q.row)) && !ccCovered(q)).map(q => ({ v: q.v, lab: SL(ccLab(ccNorm(q.rgb))) }))) : ccRamp(ccRows().filter(row => !set || set.includes(row)).flatMap(row => cc.card[row].map(r => ({ v: r.v, lab: SL(ccLab(r.rgb)) }))));
+                lists = sets.map(mk); list = lists[0]; qpts = pts; qcov = pts ? pts.filter(ccCovered) : [];
                 if (!pts) note = 'Ohne Kartenecken ist das Ergebnis ungenauer (Licht und Kamera verfälschen die Farben).';
                 if (pts && cc.autoCost > 22) note = 'Die Farbfelder passen nur schlecht zur hinterlegten Karte (Ecken oder Licht prüfen).';
             } else list = ccRamp(cc.useStored ? (ccCards()[cc.k] || []).map(r => ({ v: r.v, lab: ccLab(r.rgb) })) : cc.refs.map(r => ({ v: ccVal(r), lab: ccLab(ccNorm(r.rgb)) })).filter(r => r.v !== null));
@@ -2895,28 +2892,46 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (best.dist > 20) warn = (warn ? warn + ' ' : '') + 'Die Probe passt schlecht zur Karte (anderes Licht oder falscher Farbton). Ergebnis nur grob.';
             else if (best.dist > 10) warn = (warn ? warn + ' ' : '') + 'Mittlere Übereinstimmung. Wert als Schätzung sehen.';
             if ((best.t === 0 && best.i === 0) || (best.t === 1 && best.i === list.length - 2)) warn = (warn ? warn + ' ' : '') + 'Probe liegt am Rand der Karte.';
-            const qual = ccQuality(best, qpts, nbMax);
+            const qual = ccQuality(best, qpts, nbMax, qcov);
             box.style.display = 'block';
-            box.innerHTML = qual + `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}<button type="button" class="cc-b pri" style="width:100%;margin-top:10px" onclick="ccTake()">Übernehmen</button>`;
+            box.innerHTML = qual + `Schätzung: <b>${fmtNum(val)}</b> ${escapeHtml(thresholds[cc.k].unit || '')}<div style="font-size:.78rem;opacity:.8;margin-top:2px">Nächstes Feld: ${fmtNum(near.v)} · Abweichung ${best.dist.toFixed(1)}</div>${warn ? `<div class="w">${warn}</div>` : ''}${ccRefTable()}${cc.qlvl === 2 ? '<button type="button" class="cc-b" style="width:100%;margin-top:10px;opacity:.45" disabled>Nicht übernehmbar – bitte neu fotografieren</button>' : `<button type="button" class="cc-b ${cc.qlvl === 1 ? '' : 'pri'}" style="width:100%;margin-top:10px" onclick="ccTake()">${cc.qlvl === 1 ? 'Trotzdem übernehmen (unsicher)' : 'Übernehmen'}</button>`}`;
         }
-        /* Foto-Ampel: bewertet nach dem Foto, ob Licht, Karte und Messstelle zuverlässig sind */
-        function ccQuality(best, pts, nb) {
-            let bad = 0;
-            if (pts && cc.card) pts.forEach(q => { try { const tpl = cc.card[q.row][q.idx]; if (!tpl) return; if (ccDist(ccLab(ccNorm(q.rgb)), ccLab(tpl.rgb)) > 10) bad++; } catch (e) { } });
+        /* Referenzfeld liegt unter/hinter der Küvette (Messung durch das Glas) → nicht verwenden */
+        function ccCovered(q) {
+            if (!cc.cup || !q) return false;
+            const cx = cc.cup.rx != null ? cc.cup.rx : cc.cup.x, cy = cc.cup.ry != null ? cc.cup.ry : cc.cup.y;
+            return Math.hypot(q.x - cx, q.y - cy) < cc.cup.r * 1.2;
+        }
+        /* Foto-Ampel (streng): bewertet nach dem Foto, ob Winkel, Licht, Karte und Messstelle zuverlässig sind. Rot = Foto wird nicht übernommen. */
+        function ccQuality(best, pts, nb, cov) {
+            let bad = 0, maxD = 0;
+            if (pts && cc.card) pts.forEach(q => { if (ccCovered(q)) return; try { const tpl = cc.card[q.row][q.idx]; if (!tpl) return; const dd = ccDist(ccLab(ccNorm(q.rgb)), ccLab(tpl.rgb)); maxD = Math.max(maxD, dd); if (dd > 12) bad++; } catch (e) { } });
             const wl = cc.white ? (cc.white[0] + cc.white[1] + cc.white[2]) / 3 : 200, red = [], yel = [];
-            if (best.dist > 20) red.push('Die Probenfarbe passt nicht zur Karte.'); else if (best.dist > 10) yel.push('Die Probenfarbe passt nur mittelmäßig zur Karte.');
-            if (bad >= 5) red.push('Fast alle Referenzfelder weichen stark ab (Licht oder Kamera).'); else if (bad >= 3) yel.push('Mehrere Referenzfelder weichen ab (Licht prüfen).');
-            if (wl < 80) red.push('Das Foto ist zu dunkel.'); else if (wl < 110) yel.push('Das Foto ist etwas dunkel.');
-            if (nb > 14) red.push('Die Messstelle ist sehr uneinheitlich (Spiegelung oder Schatten im Glas).'); else if (nb > 7) yel.push('Die Messstelle ist nicht ganz einheitlich (Spiegelung oder Schatten im Glas).');
-            if (cc.autoCost > 22) red.push('Die Karte wurde nicht sicher erkannt.');
-            const lvl = red.length ? 2 : yel.length ? 1 : 0, col = ['#2dffb3', '#ffcf4d', '#ff6b6b'][lvl], ic = ['🟢', '🟡', '🔴'][lvl];
-            const title = ['Foto gut – Ergebnis zuverlässig', 'Foto knapp – Ergebnis nur als Schätzung', 'Bitte neu fotografieren'][lvl];
-            const why = (lvl === 2 ? red.concat(yel) : yel).join(' ') || (bad ? 'Einzelne Referenzfelder weichen leicht ab, das ist unkritisch.' : '');
-            const again = lvl ? '<button type="button" class="cc-b" style="margin-top:6px" onclick="document.getElementById(\'ccFile\').click()">Neues Foto</button>' : '';
-            return `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;margin-bottom:10px"><div style="font-weight:700">${ic} ${title}</div>${why ? `<div style="font-size:.78rem;opacity:.85;margin-top:3px">${why}</div>` : ''}${again}</div>`;
+            /* Winkel: gegenüberliegende Kartenkanten müssen fast gleich lang sein */
+            let skew = 0, spread = 0;
+            try { const c = cc.q4; if (c && c.length === 4) { const L = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), s0 = L(c[0], c[1]), s1 = L(c[1], c[2]), s2 = L(c[2], c[3]), s3 = L(c[3], c[0]); skew = Math.max(Math.abs(s0 - s2) / Math.max(s0, s2), Math.abs(s1 - s3) / Math.max(s1, s3)); } } catch (e) { }
+            /* Licht: weiße Randstreifen müssen überall gleich hell sein (keine Schatten, kein Lichtverlauf) */
+            try { const c = cc.q4; if (c && c.length === 4) { const ls = ccBandGrid(c).filter(p => !ccCovered(p)).map(p => (p.rgb[0] + p.rgb[1] + p.rgb[2]) / 3).sort((a, b) => a - b); if (ls.length > 8) { const q = f => ls[Math.floor((ls.length - 1) * f)]; spread = (q(0.9) - q(0.1)) / Math.max(1, q(0.5)); } } } catch (e) { }
+            cc.qdbg = { skew, spread, wl, bad, maxD, nb, dist: best.dist };
+            if (cov && cov.length) red.push('Das Glas steht auf den Farbfeldern (' + cov.map(q => fmtNum(q.v)).join(', ') + '). Glas nur auf den weißen Rand oben stellen und neu fotografieren.');
+            if (skew > 0.12) red.push('Winkel ändern: Handy gerade von oben über die Karte halten (Foto ist zu schräg).'); else if (skew > 0.06) yel.push('Winkel ändern: Handy etwas gerader über die Karte halten.');
+            if (spread > 0.32) red.push('Licht anpassen: Das Licht ist ungleichmäßig oder es liegt ein Schatten auf der Karte.'); else if (spread > 0.19) yel.push('Licht anpassen: Licht etwas gleichmäßiger machen (Schatten vermeiden).');
+            if (wl < 100) red.push('Licht anpassen: Das Foto ist zu dunkel.'); else if (wl < 135) yel.push('Licht anpassen: Das Foto ist etwas dunkel.');
+            if (wl > 250) red.push('Licht anpassen: Das Weiß ist überbelichtet, weniger Licht oder weiter weg.'); else if (wl > 244) yel.push('Licht anpassen: Das Weiß ist fast überbelichtet.');
+            if (best.dist > 8) red.push('Neu fotografieren: Die Probenfarbe passt nicht zur Karte.'); else if (best.dist > 4) yel.push('Die Probenfarbe passt nur mittelmäßig zur Karte.');
+            if (bad >= 3 || maxD > 22) red.push('Neu fotografieren: Mehrere Referenzfelder weichen stark ab (Licht, Spiegelung oder Schatten auf der Karte).'); else if (bad >= 1) yel.push('Ein Referenzfeld weicht deutlich ab (Spiegelung oder Schatten auf der Karte?).');
+            if (nb > 8) red.push('Neu fotografieren: Die Messstelle im Glas ist sehr uneinheitlich (Spiegelung oder Schatten).'); else if (nb > 4) yel.push('Die Messstelle im Glas ist nicht ganz einheitlich (Spiegelung oder Schatten).');
+            if (cc.autoCost > 10) red.push('Neu fotografieren: Die Karte wurde nicht sicher erkannt (Ecken ganz im Bild, gerade fotografieren).'); else if (cc.autoCost > 7) yel.push('Die Kartenerkennung ist nicht ganz sicher.');
+            if (!cc.cupAuto && !cc.card.use) yel.push('Die Küvettenmitte wurde nicht automatisch gefunden – bitte selbst antippen.');
+            const lvl = red.length ? 2 : yel.length ? 1 : 0; cc.qlvl = lvl;
+            const col = ['#2dffb3', '#ffcf4d', '#ff6b6b'][lvl], ic = ['🟢', '🟡', '🔴'][lvl];
+            const title = ['Foto gut – Ergebnis zuverlässig', 'Foto unsicher – besser neu aufnehmen', 'Foto nicht verwendbar – bitte neu aufnehmen'][lvl];
+            const why = (lvl === 2 ? red.concat(yel) : yel).map(t => '• ' + t).join('<br>');
+            const again = lvl ? '<button type="button" class="cc-b pri" style="margin-top:8px;width:100%" onclick="ccCamOpen()">Neues Foto aufnehmen</button>' : '';
+            return `<div style="border:2px solid ${col};border-radius:10px;padding:8px 10px;margin-bottom:10px"><div style="font-weight:700">${ic} ${title}</div>${why ? `<div style="font-size:.78rem;opacity:.9;margin-top:4px;line-height:1.35">${why}</div>` : ''}${again}</div>`;
         }
         function ccTake() {
-            if (cc.res === null) return;
+            if (cc.res === null || cc.qlvl === 2) return;
             const inp = document.getElementById('val_' + cc.k);
             let tgt = inp;
             if (cc.k === 'iod') { const hit = IOD_CIDS.find(x => x[0] === cc.cid); if (hit) { methodMemory.iod = hit[1]; saveMethodMemory(); { const sl = document.getElementById('meth_iod'); if (sl) sl.value = hit[1]; } renderValueFields(); tgt = document.getElementById(cc.cid === 'iod_salt' ? 'val_iod2' : 'val_iod'); } }

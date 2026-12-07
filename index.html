@@ -2427,7 +2427,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         /* ---- Kamera in der App mit festem Raster: Karte und Glas immer an derselben Stelle, immer derselbe Abstand ---- */
         let ccStream = null, ccLive = null;
-        const CC_G = { x0: 0.173, x1: 0.820, y0: 0.335, y1: 0.777, cupY: 0.4175, cupR: 0.0777, tw: 0.667, bw: 0.627 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
+        const CC_G = { x0: 0.173, x1: 0.820, y0: 0.335, y1: 0.777, cupY: 0.4175, cupR: 0.0777, tw: 0.652, bw: 0.636 }; /* Anteile von Breite (x) bzw. Höhe (y) des 3:4-Bildes */
         function ccCamClose() { if (ccLive) { clearTimeout(ccLive.timer); ccLive = null; } if (ccStream) { ccStream.getTracks().forEach(t => t.stop()); ccStream = null; } const o = document.getElementById('ccCam'); if (o) o.remove(); }
         async function ccCamOpen() {
             const hint = document.getElementById('ccHint');
@@ -2491,7 +2491,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                         const rot = Math.min(ang, Math.abs(ang - 90), Math.abs(ang - 180));
                         if (ratio < 0.90) msg = 'Näher ran: die Karte soll den Rahmen ausfüllen.';
                         else if (ratio > 1.10) msg = 'Weiter weg: die Karte ist zu groß im Bild.';
-                        else if (skew > 0.13) msg = 'Handy gerader halten: genau von oben auf die Karte schauen.';
+                        else if (skew > 0.18) msg = 'Handy gerader halten: genau von oben auf die Karte schauen.';
                         else if (rot > 4) msg = 'Handy leicht drehen: die Karte muss gerade im Rahmen liegen.';
                         else if (Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04) msg = (dx > 0.04 ? 'Handy nach rechts' : dx < -0.04 ? 'Handy nach links' : dy > 0.04 ? 'Handy nach unten' : 'Handy nach oben') + ' bewegen: Karte in den Rahmen schieben.';
                         else { ok = true; msg = '✓ Passt. Küvette (3 cm) in den Kreis stellen, dann aufnehmen.'; }
@@ -2931,7 +2931,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (wl > 250) red.push('Licht anpassen: Das Weiß ist überbelichtet, weniger Licht oder weiter weg.'); else if (wl > 244) yel.push('Licht anpassen: Das Weiß ist fast überbelichtet.');
             if (best.dist > 16) red.push('Neu fotografieren: Die Probenfarbe passt nicht zur Karte.'); else if (best.dist > 9) yel.push('Die Probenfarbe passt nur mittelmäßig zur Karte.');
             if (bad >= 4 || maxD > 32) red.push('Neu fotografieren: Mehrere Referenzfelder weichen stark ab (Licht, Spiegelung oder Schatten auf der Karte).'); else if (bad >= 2 || maxD > 20) yel.push('Referenzfelder weichen deutlich ab (Spiegelung oder Schatten auf der Karte?).');
-            if (nb > 14) red.push('Neu fotografieren: Die Messstelle im Glas ist sehr uneinheitlich (Spiegelung oder Schatten).'); else if (nb > 8) yel.push('Die Messstelle im Glas ist nicht ganz einheitlich (Spiegelung oder Schatten).');
+            if (nb > 26) red.push('Neu fotografieren: Die Messstelle im Glas ist sehr uneinheitlich (Spiegelung oder Schatten).'); else if (nb > 16) yel.push('Die Messstelle im Glas ist nicht ganz einheitlich (Spiegelung oder Schatten).');
             if (cc.autoCost > 14) red.push('Neu fotografieren: Die Karte wurde nicht sicher erkannt (Ecken ganz im Bild, gerade fotografieren).'); else if (cc.autoCost > 10) yel.push('Die Kartenerkennung ist nicht ganz sicher.');
             if (!cc.cupAuto && !cc.card.use) yel.push('Die Küvettenmitte wurde nicht automatisch gefunden – bitte selbst antippen.');
             const lvl = red.length ? 2 : yel.length ? 1 : 0; cc.qlvl = lvl;

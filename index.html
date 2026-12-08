@@ -2061,6 +2061,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function ccCalDel(i) { const all = ccCalAll(); if (all[cc.cid]) { all[cc.cid].splice(i, 1); ccCalSave(all); } cc.calOpen = true; ccResult(); }
         function ccCalClear() { const all = ccCalAll(); delete all[cc.cid]; ccCalSave(all); cc.calOpen = true; ccResult(); }
+        /* Sichtbare Rückmeldung während langer Schritte (Kamera startet, Foto wird ausgewertet) */
+        function ccBusy(msg) {
+            let el = document.getElementById('ccBusy');
+            if (!el) { el = document.createElement('div'); el.id = 'ccBusy'; el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)'; el.innerHTML = '<div style="background:#0c1a22;border:1px solid #2dffb3;border-radius:16px;padding:18px 22px;max-width:80vw;text-align:center;color:#fff;font-weight:700"><div style="width:34px;height:34px;margin:0 auto 10px;border:4px solid rgba(255,255,255,.25);border-top-color:#2dffb3;border-radius:50%;animation:ccspin .9s linear infinite"></div><div id="ccBusyT"></div></div><style>@keyframes ccspin{to{transform:rotate(360deg)}}</style>'; document.body.appendChild(el); }
+            document.getElementById('ccBusyT').textContent = msg; el.style.display = 'flex'; clearTimeout(ccBusy.t); ccBusy.t = setTimeout(ccBusyOff, 45000);
+        }
+        function ccBusyOff() { const el = document.getElementById('ccBusy'); if (el) el.style.display = 'none'; }
         function ccStoreCard() {
             if (!cc || !cc.white || !cc.ptTaps || cc.ptTaps.length !== ccN()) return;
             let ratio = null; try { if (cc.q4) { const a = ccA4White(cc.q4); if (a) { const r = a.map((v, i) => v / Math.max(1, cc.white[i])); if (r.every(v => v > 0.8 && v < 1.25)) ratio = r; } } } catch (e) { }
@@ -2285,15 +2292,23 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccAutoQuad(srcCv, maxW) {
             srcCv = srcCv || cc.src; maxW = maxW || 480; let best = null;
             const scales = maxW >= 480 ? [maxW, 900] : [maxW];
-            for (const mw of scales) {
+            const live = maxW < 480, t0 = performance.now(), isP = T => typeof T === 'string' && /paper|rect/.test(T); let list = ['b50', 'tpl', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60];
+            if (live) list = list.slice(0, 4);
+            const slow = live ? [] : ['paper', 'rect', 'rectn', 'papern'];
+            for (let pass = 0; pass < 2; pass++) { /* Pass 0: schnelle Balken-Suche; Pass 1 (nur falls nötig): langsame Papier-Suche */
+              if (pass === 1 && best && best.cost < 12) break;
+              for (const mw of scales) {
                 if (best && best.cost < 6) break;
-                for (const T of ['b50', 'tpl', 'b70', 'b90', 'b36', 'b110', null, 36, 46, 60, 'paper', 'rect', 'rectn', 'papern']) {
+                if (best && best.cost < 26 && performance.now() - t0 > 2500) break;
+                for (const T of (pass ? slow : list)) {
+                    if (best && best.cost < 26 && performance.now() - t0 > 2500) break;
                     let q = null; try { q = (T === 'tpl') ? ccTplQuad(srcCv, mw) : (typeof T === 'string' && T[0] === 'b') ? ccBarsQuad(srcCv, mw, +T.slice(1)) : (T === 'paper') ? ccPaperQuad(srcCv, mw) : (T === 'papern') ? ccPaperQuad(srcCv, mw, 'papern') : (T === 'rect' || T === 'rectn') ? ccPaperQuad(srcCv, mw, T) : ccQuadFromCanvas(srcCv, mw, T); } catch (e) { q = null; }
                     if (!q) continue;
                     const pk = ccPickRot(q), rp = pk ? ccRepair(pk.c) : null, cost = rp ? rp.cost : 1e8;
                     if (!best || cost < best.cost) best = { q, cost };
                     if (cost < 5) break;
                 }
+              }
             }
             return best ? best.q : null;
         }
@@ -2571,7 +2586,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccLoad(inp) {
             const f = inp.files && inp.files[0]; if (!f) return;
             const img = new Image(), url = URL.createObjectURL(f);
-            img.onload = () => { URL.revokeObjectURL(url); cc.isCam = false; cc.orig0 = null; ccSetImage(img, null); };
+            img.onload = () => { URL.revokeObjectURL(url); cc.isCam = false; cc.orig0 = null; ccBusy(cc.stage === 'cup' ? 'Küvette wird ausgewertet …' : 'Karte wird erkannt …'); setTimeout(() => { try { ccSetImage(img, null); } finally { ccBusyOff(); } }, 60); };
             img.onerror = () => { const h = document.getElementById('ccHint'); if (h) h.textContent = 'Das Bild konnte nicht gelesen werden.'; };
             img.src = url; inp.value = '';
         }
@@ -2593,11 +2608,11 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 </div>
                 <div class="cc-cam-bar"><button type="button" class="cc-cam-b" onclick="ccCamClose()">Abbrechen</button><button type="button" class="cc-shot" id="ccShot" onclick="ccCamShot()" aria-label="Aufnehmen"></button><button type="button" class="cc-cam-b" style="width:96px;font-size:.7rem" onclick="ccCamClose();document.getElementById('ccFile').click()">Handy-Kamera</button></div>`;
             document.body.appendChild(o);
-            ccGuideDraw(false);
+            ccGuideDraw(false); ccBusy('Kamera startet …');
             try {
                 try { ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (e1) { ccStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
-            } catch (e) { ccCamClose(); document.getElementById('ccFile').click(); return; }
-            const v = document.getElementById('ccVid'); v.muted = true; v.playsInline = true; v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { }
+            } catch (e) { ccBusyOff(); ccCamClose(); document.getElementById('ccFile').click(); return; }
+            const v = document.getElementById('ccVid'); v.muted = true; v.playsInline = true; v.srcObject = ccStream; v.setAttribute('playsinline', ''); try { await v.play(); } catch (e) { } ccBusyOff();
             ccLive = { timer: null, ok: false, t0: Date.now() }; ccLiveStep();
         }
         function ccGuideDraw(ok) {
@@ -2659,7 +2674,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             const r = bx.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, sc = Math.max(r.width / vw, r.height / vh);
             const sw = r.width / sc, sh = r.height / sc, sx = (vw - sw) / 2, sy = (vh - sh) / 2;
             const cv = document.createElement('canvas'); cv.width = Math.round(sw); cv.height = Math.round(sh); cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-            cv.__cam = true; ccCamClose(); ccSetImage(cv, null);
+            cv.__cam = true; ccCamClose(); ccBusy(cc.stage === 'cup' ? 'Küvette wird ausgewertet …' : 'Karte wird erkannt …'); setTimeout(() => { try { ccSetImage(cv, null); } finally { ccBusyOff(); } }, 60);
         }
         /* Alle Punkte selbst antippen: 8 Farbfelder, Weißabgleich, Küvette – ganz ohne Ecken */
         function ccPtList() { const l = []; ccRows().forEach(row => cc.card[row].forEach((r, idx) => l.push({ row, idx, v: r.v }))); return l; }

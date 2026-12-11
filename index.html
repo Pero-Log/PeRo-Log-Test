@@ -1999,9 +1999,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         /* ===== Foto-Farbvergleich (ohne KI) ===== */
         const COLOR_DEC = { kh: 1, ca: 0, mg: 0, no3: 1, po4: 2, iod: 2 };
         /* Hinterlegte Farbkarten (aus Fotos ausgelesen, auf Papierweiß = 200 normiert). u/w = Position der Feldmitte relativ zur Karte (Rahmen = äußere Enden der schwarzen Balken). */
-        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}, "iod_sali": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [195, 185, 150]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 192, 130]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [199, 181, 87]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [192, 166, 26]}], "alt": [{"v": 0.01, "u": 0.1, "w": 0.397, "rgb": [192, 180, 146]}, {"v": 0.03, "u": 0.336, "w": 0.397, "rgb": [192, 188, 142]}, {"v": 0.06, "u": 0.573, "w": 0.397, "rgb": [183, 180, 106]}, {"v": 0.1, "u": 0.811, "w": 0.397, "rgb": [165, 154, 23]}], "low": [{"v": 0.1, "u": 0.15, "w": 0.619, "rgb": [153, 179, 190]}, {"v": 0.06, "u": 0.387, "w": 0.619, "rgb": [188, 198, 198]}, {"v": 0.03, "u": 0.622, "w": 0.619, "rgb": [192, 195, 200]}, {"v": 0, "u": 0.859, "w": 0.619, "rgb": [186, 177, 179]}], "bars": [0.269, 0.505, 0.739], "rn": {"high": "gelbe H\u00e4lften (rechts), Reihe \u201eIodide\u201c", "alt": "gr\u00fcnliche H\u00e4lften (links), Reihe \u201eIodide\u201c", "low": "Reihe \u201eIodate\u201c (Schrift steht auf dem Kopf)"}, "use": "high", "sets": [["high"], ["alt"]], "white": [0.85, 0.17]}, "iod_salt": {"high": [{"v": 0.01, "u": 0.205, "w": 0.397, "rgb": [195, 185, 150]}, {"v": 0.03, "u": 0.435, "w": 0.397, "rgb": [204, 192, 130]}, {"v": 0.06, "u": 0.672, "w": 0.397, "rgb": [199, 181, 87]}, {"v": 0.1, "u": 0.911, "w": 0.397, "rgb": [192, 166, 26]}], "alt": [{"v": 0.01, "u": 0.1, "w": 0.397, "rgb": [192, 180, 146]}, {"v": 0.03, "u": 0.336, "w": 0.397, "rgb": [192, 188, 142]}, {"v": 0.06, "u": 0.573, "w": 0.397, "rgb": [183, 180, 106]}, {"v": 0.1, "u": 0.811, "w": 0.397, "rgb": [165, 154, 23]}], "low": [{"v": 0.1, "u": 0.15, "w": 0.619, "rgb": [153, 179, 190]}, {"v": 0.06, "u": 0.387, "w": 0.619, "rgb": [188, 198, 198]}, {"v": 0.03, "u": 0.622, "w": 0.619, "rgb": [192, 195, 200]}, {"v": 0, "u": 0.859, "w": 0.619, "rgb": [186, 177, 179]}], "bars": [0.269, 0.505, 0.739], "rn": {"high": "gelbe H\u00e4lften (rechts), Reihe \u201eIodide\u201c", "alt": "gr\u00fcnliche H\u00e4lften (links), Reihe \u201eIodide\u201c", "low": "Reihe \u201eIodate\u201c (Schrift steht auf dem Kopf)"}, "use": "low", "sets": [["low"]], "white": [0.15, 0.83]}, "iod_col": {"high": [{"v": 0, "u": 0.197, "w": 0.17, "rgb": [188, 93, 53]}, {"v": 0.02, "u": 0.197, "w": 0.319, "rgb": [190, 122, 52]}, {"v": 0.04, "u": 0.197, "w": 0.463, "rgb": [191, 132, 64]}, {"v": 0.06, "u": 0.197, "w": 0.607, "rgb": [197, 162, 98]}, {"v": 0.08, "u": 0.197, "w": 0.754, "rgb": [202, 180, 161]}, {"v": 0.1, "u": 0.197, "w": 0.905, "rgb": [209, 201, 186]}], "low": [], "nobars": true, "rn": {"high": "linke Farbbalken, von oben (0 mg/l) nach unten"}}};
-        const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' }, iod_col: { name: 'Colombo Marine Iodine (I₂)' }, iod_sali: { name: 'Salifert Iodide' }, iod_salt: { name: 'Salifert Iodate' } };
-        const IOD_CIDS = [['iod_col', 'colombo', 'Colombo I₂'], ['iod_sali', 'salifert', 'Salifert Iodide'], ['iod_salt', 'salifert', 'Salifert Iodate']];
+        const CARD_DEFS = {"no3": {"high": [{"v": 10, "u": 0.144, "w": 0.392, "rgb": [213, 201, 213]}, {"v": 25, "u": 0.389, "w": 0.392, "rgb": [201, 166, 189]}, {"v": 50, "u": 0.631, "w": 0.392, "rgb": [187, 104, 160]}, {"v": 100, "u": 0.875, "w": 0.392, "rgb": [165, 40, 126]}], "low": [{"v": 10, "u": 0.144, "w": 0.614, "rgb": [205, 190, 203]}, {"v": 5, "u": 0.389, "w": 0.614, "rgb": [205, 195, 203]}, {"v": 2, "u": 0.631, "w": 0.614, "rgb": [203, 197, 198]}, {"v": 0, "u": 0.875, "w": 0.614, "rgb": [195, 193, 194]}]}, "po4": {"high": [{"v": 0.25, "u": 0.135, "w": 0.39, "rgb": [193, 208, 224]}, {"v": 0.5, "u": 0.377, "w": 0.39, "rgb": [177, 195, 219]}, {"v": 1, "u": 0.617, "w": 0.39, "rgb": [122, 164, 213]}, {"v": 3, "u": 0.859, "w": 0.39, "rgb": [11, 110, 207]}], "low": [{"v": 0.25, "u": 0.135, "w": 0.612, "rgb": [184, 199, 215]}, {"v": 0.1, "u": 0.377, "w": 0.612, "rgb": [193, 202, 210]}, {"v": 0.03, "u": 0.617, "w": 0.612, "rgb": [194, 199, 202]}, {"v": 0, "u": 0.859, "w": 0.612, "rgb": [192, 193, 194]}]}, "iod_col": {"high": [{"v": 0, "u": 0.197, "w": 0.17, "rgb": [188, 93, 53]}, {"v": 0.02, "u": 0.197, "w": 0.319, "rgb": [190, 122, 52]}, {"v": 0.04, "u": 0.197, "w": 0.463, "rgb": [191, 132, 64]}, {"v": 0.06, "u": 0.197, "w": 0.607, "rgb": [197, 162, 98]}, {"v": 0.08, "u": 0.197, "w": 0.754, "rgb": [202, 180, 161]}, {"v": 0.1, "u": 0.197, "w": 0.905, "rgb": [209, 201, 186]}], "low": [], "nobars": true, "rn": {"high": "linke Farbbalken, von oben (0 mg/l) nach unten"}}};
+        const CARD_INFO = { po4: { name: 'Karte PO4 / Si' }, no3: { name: 'Karte NO3' }, iod_col: { name: 'Colombo Marine Iodine (I₂)' } };
+        const IOD_CIDS = [['iod_col', 'colombo', 'Colombo I₂']];
         function ccRows() { return ['high', 'alt', 'low'].filter(r => cc.card[r] && cc.card[r].length); }
         function ccN() { return ccPtList().length; }
         function ccRowTxt(row) { return (cc.card && cc.card.rn && cc.card.rn[row]) || (row === 'high' ? 'Reihe mit den kräftigeren Farben' : row === 'alt' ? 'linke Hälften (grünliche Töne)' : 'Reihe mit den helleren Farben'); }
@@ -2536,13 +2536,13 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (k === 'iod' && !cid) { const sel = document.getElementById('meth_iod'), mm = sel ? sel.value : (methodMemory.iod || 'colombo'), hit = IOD_CIDS.find(x => x[1] === mm); cid = hit ? hit[0] : 'iod_col'; }
             if (!cid) cid = k;
             const card = CARD_DEFS[cid] || null;
-            cc = { k, cid, card, corners: [], w: 0, h: 0, src: null, data: null, sample: null, sampleRing: false, white: null, guide: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null, auto: '', stage: (card && !card.nobars) ? (card.use ? 'side' : 'one') : null };
+            cc = { k, cid, card, corners: [], w: 0, h: 0, src: null, data: null, sample: null, sampleRing: false, white: null, guide: null, refs: [], mode: card ? 'corners' : 'sample', manual: false, useStored: false, res: null, auto: '', stage: card ? (card.use ? 'side' : 'one') : null };
             let ov = document.getElementById('ccOv');
             if (!ov) { ov = document.createElement('div'); ov.id = 'ccOv'; ov.className = 'cc-ov'; document.body.appendChild(ov); }
             ov.style.display = 'block';
             ov.innerHTML = `<div class="cc-box">
                 <div class="cc-h"><span>📷 Foto-Farbvergleich · ${escapeHtml(thresholds[k].label)}</span><button type="button" class="cc-x" onclick="ccClose()">✕</button></div>
-                ${k === 'iod' ? `<div class="cc-modes" style="margin-bottom:8px">${IOD_CIDS.map(x => `<button type="button" class="cc-b${x[0] === cid ? ' on' : ''}" onclick="ccPickCard('${x[0]}')">${x[2]}</button>`).join('')}</div>` : ''}
+                
                 
                 <div id="ccStep"></div>
                 <input type="file" id="ccFile" accept="image/*" style="display:none" onchange="ccLoad(this)">
@@ -2583,7 +2583,9 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             cc.off = off; cc.guide = guide ? guide.map(p => ({ x: p.x * sc, y: p.y * sc })) : null;
             const cv = document.getElementById('ccCv'); cv.width = cc.w; cv.height = cc.h; cv.style.display = 'block';
             cc.sample = null; cc.white = null; cc.whiteXY = null; cc.refs = []; cc.corners = []; cc.pointMode = false; cc.ptTaps = []; cc.auto = ''; cc.mode = ccUsesCard() ? 'corners' : 'sample';
-            if (ccUsesCard()) { ccPointStart(); ccAutoPoints(pre ? { c: pre.c.map(p => ({ x: p.x - off.x, y: p.y - off.y })), cost: pre.cost } : null); }
+            if (ccUsesCard()) { ccPointStart(); ccAutoPoints(pre ? { c: pre.c.map(p => ({ x: p.x - off.x, y: p.y - off.y })), cost: pre.cost } : null);
+                if (cc.card && cc.card.nobars) { const ca = ccColAuto(); if (ca && ca.pts.every(q => q.x > 0 && q.y > 0 && q.x < cc.w && q.y < cc.h)) { const cw = ca.Wc; cc.ptTaps = ccPtList().map((st, i) => ({ x: ca.pts[i].x, y: ca.pts[i].y, rgb: ccAvg(ca.pts[i].x, ca.pts[i].y, Math.max(3, Math.round(cw * 0.03))), v: st.v, row: st.row, idx: st.idx })); cc.whiteXY = { x: ca.white.x, y: ca.white.y }; cc.white = ccAvg(ca.white.x, ca.white.y, Math.max(2, Math.round(cw * 0.015))); cc.cw0 = cw; cc.mode = 'sample'; cc.autoPts = true; cc.autoCost = 0; } }
+                if (cc.card && cc.card.nobars && cc.stage === 'one' && cc.isCam && cc.orig) { const gx = cc.orig.width * 0.5 - off.x, gy = cc.orig.height * CC_ONE.y - off.y, gr = cc.orig.width * CC_ONE.r; if (gx > 0 && gy > 0 && gx < cc.w && gy < cc.h) { cc.cup = { r: gr, rx: gx, ry: gy, x: gx, y: gy, refined: true }; cc.sample = { x: gx, y: gy, rgb: ccMedRgb(gx, gy, gr * 0.2) }; cc.cupAuto = true; } } }
             ccDraw(); ccRender();
         }
         function ccLoad(inp) {
@@ -2620,7 +2622,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function ccGuideDraw(ok) {
             const sv = document.getElementById('ccGuide'); if (!sv) return;
-            const vb = sv.viewBox.baseVal, W = vb.width, H = vb.height, col = ok ? '#2dffb3' : '#ffffff', g = CC_G, cup = cc && cc.stage === 'cup', cx = W / 2;
+            const vb = sv.viewBox.baseVal, W = vb.width, H = vb.height, col = ok ? '#2dffb3' : '#ffffff', g = (cc && cc.card && cc.card.nobars) ? Object.assign({}, CC_G, { tw: 0.5, bw: 0.5 }) : CC_G, cup = cc && cc.stage === 'cup', cx = W / 2;
             if (cup) { const cy = CC_CUP2.y * H, r = CC_CUP2.r * W;
                 sv.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r * 1.4}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5" stroke-dasharray="4 6"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="2.5" stroke-dasharray="8 6"/><line x1="${cx - 22}" y1="${cy}" x2="${cx + 22}" y2="${cy}" stroke="#000" stroke-width="5"/><line x1="${cx}" y1="${cy - 22}" x2="${cx}" y2="${cy + 22}" stroke="#000" stroke-width="5"/><line x1="${cx - 20}" y1="${cy}" x2="${cx + 20}" y2="${cy}" stroke="${col}" stroke-width="2.5"/><line x1="${cx}" y1="${cy - 20}" x2="${cx}" y2="${cy + 20}" stroke="${col}" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="4" fill="${col}"/>`; return; }
             const y0 = g.y0 * H, y1 = g.y1 * H, L = Math.min(W, H) * 0.07;
@@ -2638,6 +2640,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             if (v.videoWidth) { try { const t = document.createElement('canvas'); t.width = 32; t.height = 24; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let m = 0; for (let i = 0; i < d.length; i += 4) m += d[i] + d[i + 1] + d[i + 2]; ccLive.lum = m / (d.length / 4 * 3); dark = ccLive.lum < 12; } catch (e) { } }
             let msg = dark ? 'Das Kamerabild ist schwarz oder fast schwarz. Kamera nicht verdeckt? Mehr Licht? Sonst unten „Handy-Kamera“ tippen.' : (cc && cc.stage === 'cup' ? 'Kreuz auf die Mitte des Glasbodens legen.' : 'Karte noch nicht erkannt: ganze Karte von oben in den Rahmen legen (schwarze Balken sichtbar, kein starker Schatten).'), ok = false;
             if (cc && cc.stage === 'cup') { if (v.videoWidth && !dark) { ok = true; msg = '✓ Kreuz auf die Mitte des Glasbodens legen, dann aufnehmen.'; } }
+            else if (cc && cc.card && cc.card.nobars) { if (v.videoWidth && !dark) { ok = true; msg = '✓ Farbtafel unten im Rahmen, Küvette darüber auf dem weißen Blatt, Kreuz auf die Mitte des Glasbodens, dann aufnehmen.'; } else if (!dark) msg = 'Farbtafel flach auf das weiße Blatt, Küvette darüber, Kreuz auf den Glasboden.'; }
             else if (v.videoWidth && cc && cc.card) {
                 try {
                     const lw = 400, lh = Math.round(lw * v.videoHeight / v.videoWidth), lt = document.createElement('canvas'); lt.width = lw; lt.height = lh;
@@ -2837,6 +2840,44 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         function ccSnapTaps(taps, cw) {
             taps.forEach(t => { const q = ccSnapOne(t, cw, false); t.x = q.x; t.y = q.y; t.rgb = ccAvg(q.x, q.y, Math.max(2, Math.round(cw * 0.02))); });
         }
+        /* Colombo-Tafel (ohne schwarze Balken): die kräftig orangen/gelben Balken links suchen und daraus Lage und Maßstab der Tafel bestimmen (Tafel 8,5 x 10 cm) */
+        function ccColAuto() {
+            try {
+                const W = cc.w, H = cc.h, d = cc.src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, N = W * H, m = new Uint8Array(N);
+                for (let i = 0, p = 0; i < N; i++, p += 4) { const r = d[p], g = d[p + 1], b = d[p + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx > 110 && (mx - mn) / mx > 0.34 && r >= g && g > b) m[i] = 1; }
+                const lab = new Int32Array(N), comps = [], st = [];
+                for (let s = 0; s < N; s++) {
+                    if (!m[s] || lab[s]) continue;
+                    const id = comps.length + 1; let x0 = W, x1 = 0, y0 = H, y1 = 0, a = 0; st.length = 0; st.push(s); lab[s] = id;
+                    while (st.length) { const q = st.pop(), x = q % W, y = (q - x) / W; a++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                        if (x > 0 && m[q - 1] && !lab[q - 1]) { lab[q - 1] = id; st.push(q - 1); } if (x < W - 1 && m[q + 1] && !lab[q + 1]) { lab[q + 1] = id; st.push(q + 1); }
+                        if (y > 0 && m[q - W] && !lab[q - W]) { lab[q - W] = id; st.push(q - W); } if (y < H - 1 && m[q + W] && !lab[q + W]) { lab[q + W] = id; st.push(q + W); } }
+                    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+                    if (a > N * 0.0012 && bw / bh > 1.2 && bw / bh < 4.5 && a / (bw * bh) > 0.62) comps.push({ x0, x1, y0, y1, bw, bh, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, a });
+                }
+                if (comps.length < 6) return null;
+                const mw = comps.map(c => c.bw).sort((p, q) => p - q)[comps.length >> 1];
+                comps.sort((p, q) => p.cx - q.cx); const cols = [];
+                comps.forEach(c => { const f = cols.find(k => Math.abs(k.cx - c.cx) < mw * 0.45); if (f) { f.l.push(c); f.cx = f.l.reduce((s, z) => s + z.cx, 0) / f.l.length; } else cols.push({ cx: c.cx, l: [c] }); });
+                const good = cols.filter(k => k.l.length >= 3).sort((p, q) => p.cx - q.cx);
+                if (good.length < 2) return null;
+                const L = good[0].l.sort((p, q) => p.cy - q.cy), R = good[1].l;
+                if (good[1].cx - good[0].cx < mw * 1.3 || good[1].cx - good[0].cx > mw * 3.2) return null;
+                const pit = []; for (let i = 1; i < L.length; i++) pit.push(L[i].cy - L[i - 1].cy); const mp = pit.slice().sort((p, q) => p - q)[pit.length >> 1];
+                if (pit.some(v => v < mp * 0.7 || v > mp * 1.3)) return null;
+                const WL = [0.17, 0.319, 0.463, 0.607, 0.754, 0.905], n = L.length;
+                let sw = 0, sy = 0, sww = 0, swy = 0; for (let i = 0; i < n; i++) { sw += WL[i]; sy += L[i].cy; sww += WL[i] * WL[i]; swy += WL[i] * L[i].cy; }
+                const Hc = (n * swy - sw * sy) / (n * sww - sw * sw), Y0 = (sy - Hc * sw) / n;
+                let sc = 0, scy = 0, scc = 0, scx = 0; L.forEach(c => { sc += c.cx; scy += c.cy; scc += c.cy * c.cy; scx += c.cx * c.cy; });
+                const slope = (n * scx - sc * scy) / (n * scc - scy * scy), cxm = sc / n, cym = scy / n, bw = L.reduce((s, c) => s + c.bw, 0) / n, bx0 = L.reduce((s, c) => s + c.x0, 0) / n - slope * 0;
+                const ax = y => cxm + slope * (y - cym), Wc = 0.85 * Hc;
+                if (!(Hc > H * 0.12 && Hc < H * 1.3)) return null;
+                const xs = y => ax(y) - bw * 0.14;
+                const pts = WL.map((w, i) => { const y = Y0 + Hc * w, x = xs(y); return { x, y }; });
+                const wy = Y0 + Hc * 0.5, wx = ax(wy) - bw * 0.5 - Wc * 0.044;
+                return { pts, white: { x: wx, y: wy }, Hc, Wc, n, L, R };
+            } catch (e) { window.__colErr = String(e && e.stack || e); return null; }
+        }
         function ccAutoPoints(pre) {
             if (cc.card && cc.card.nobars) return;
             try {
@@ -3008,7 +3049,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
             act.innerHTML = ccActHtml(); ccPopUpdate();
             if (cc.stage === 'cup') { m.innerHTML = ''; act.innerHTML = ''; hint.innerHTML = cc.src ? '<b>P</b> = Mitte der Flüssigkeit (Median im gestrichelten Kreis). Das Weiß wird aus dem Blatt rund um die Küvette bestimmt. Stimmt die Stelle nicht, tippe die Mitte der Flüssigkeit.' : '<b>② Küvette fotografieren</b><br>• Dasselbe weiße A4-Blatt (Querformat), <b>ohne Karte</b>, am gleichen Platz und bei gleichem Licht wie in Schritt 1.<br>• Küvette auf das Blatt stellen, von oben fotografieren und das <b>Kreuz auf die Mitte des Glasbodens</b> legen (Mitte der Flüssigkeit, nicht der Glasrand). Genau dort misst die App.'; }
             else if (cc.stage === 'side') { if (!cc.src) hint.innerHTML = '<b>Foto aufnehmen</b><br>• Karte aufrecht oder flach vor dir, die <b>Küvette von vorn</b> direkt davor halten (Flüssigkeit vor dem weißen Kartenkopf).<br>• Das Kreuz auf die <b>Flüssigkeit im Glas</b> legen. Genau dort misst die App. Kein weißes Blatt nötig, die Karte ist der Hintergrund.'; ccStepRender(); }
-            else if (cc.stage === 'one') { if (!cc.src) hint.innerHTML = '<b>Foto aufnehmen</b><br>• Weißes A4-Blatt (Querformat), die <b>Karte</b> flach darauf legen.<br>• Die <b>Küvette direkt über der Karte</b> auf das weiße Blatt stellen (nicht auf die Farbfelder).<br>• Von oben fotografieren, das Kreuz auf die <b>Mitte des Glasbodens</b> legen. Genau dort misst die App.'; ccStepRender(); }
+            else if (cc.stage === 'one') { if (!cc.src) hint.innerHTML = '<b>Foto aufnehmen</b><br>• Weißes A4-Blatt (Querformat), die <b>Karte</b> flach darauf legen.<br>• Die <b>Küvette direkt über der Karte</b> auf das weiße Blatt stellen (nicht auf die Farbfelder).<br>• Von oben fotografieren, das Kreuz auf die <b>Mitte des Glasbodens</b> legen. Genau dort misst die App.' + (cc.card && cc.card.nobars ? '<br>• Danach tippst du die ' + ccN() + ' Felder des Farbbalkens und eine weiße Stelle des Blatts an.' : ''); ccStepRender(); }
             else if (cc.stage === 'card') { act.innerHTML = ''; const lb = [...m.children].find(b => /Küvette/.test(b.textContent)); if (lb) lb.remove(); const ready = !!(cc.ptTaps && cc.ptTaps.length === ccN() && cc.white);
                 if (!cc.src) hint.innerHTML = '<b>① Karte fotografieren</b><br>• Weißes A4-Blatt im <b>Querformat</b> auf den Tisch, die Karte <b>flach in die Mitte</b> darauf legen, <b>keine Küvette</b>.<br>• Von oben fotografieren, ganze Karte im Bild, gutes gleichmäßiges Licht (kein Blitz, keine harten Schatten).';
                 else if (ready) hint.innerHTML = '✓ Karte erkannt. Punkte prüfen (ein falscher Punkt lässt sich gedrückt halten und ziehen), dann unten auf <b>„Weiter“</b> tippen.'; }
@@ -3181,8 +3222,8 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
                 const ph = heim && m.ph ? m.ph : { kh: 'z. B. 7,5', sal: 'z. B. 35', ca: 'z. B. 420', mg: 'z. B. 1350', no3: 'z. B. 5', po4: 'z. B. 0,04', iod: 'z. B. 0,06', temp: 'z. B. 25', ph: 'z. B. 8,2' }[k];
                 const lbl = `${cfg.label}${cfg.unit ? ' (' + cfg.unit + ')' : ''}`;
                 const iodSal = heim && k === 'iod' && m.id === 'salifert';
-                const capA = iodSal ? `<div class="iod-cap"><span>Iodide</span><button type="button" class="vt-cam" onclick="openColor('iod','iod_sali')" aria-label="Foto Iodide" title="Foto Iodide">📷</button></div>` : '';
-                const capB = iodSal ? `<div class="iod-cap"><span>Iodate</span><button type="button" class="vt-cam" onclick="openColor('iod','iod_salt')" aria-label="Foto Iodate" title="Foto Iodate">📷</button></div><input type="number" step="any" inputmode="decimal" id="val_iod2" class="input-styled vt-in" placeholder="Iodate z. B. 0,05" value="${keep.iod2 || ''}" oninput="onRawInput('iod')">` : '';
+                const capA = iodSal ? `<div class="iod-cap"><span>Iodide</span></div>` : '';
+                const capB = iodSal ? `<div class="iod-cap"><span>Iodate</span></div><input type="number" step="any" inputmode="decimal" id="val_iod2" class="input-styled vt-in" placeholder="Iodate z. B. 0,05" value="${keep.iod2 || ''}" oninput="onRawInput('iod')">` : '';
                 return `<div class="form-group vt">
                     <label class="vt-l" style="--vc:var(--color-${k})"><i></i>${lbl}${(heim && !(k === 'iod' && m.id === 'salifert') && (CARD_DEFS[k] || k === 'iod')) ? `<button type="button" class="vt-cam" onclick="openColor('${k}')" aria-label="Foto-Farbvergleich" title="Foto-Farbvergleich">📷</button>` : ''}</label>
                     ${heim ? `<select id="meth_${k}" class="input-styled meth-sel" onchange="onMethodChange('${k}')" aria-label="Messmethode ${cfg.label}">${opts}</select>` : ''}

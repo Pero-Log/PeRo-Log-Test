@@ -2622,7 +2622,7 @@ const LS = { getItem: k => window.localStorage.getItem('TEST_' + TANK_ID + '_' +
         }
         function ccGuideDraw(ok) {
             const sv = document.getElementById('ccGuide'); if (!sv) return;
-            const vb = sv.viewBox.baseVal, W = vb.width, H = vb.height, col = ok ? '#2dffb3' : '#ffffff', g = (cc && cc.card && cc.card.nobars) ? Object.assign({}, CC_G, { tw: 0.5, bw: 0.5 }) : CC_G, cup = cc && cc.stage === 'cup', cx = W / 2;
+            const vb = sv.viewBox.baseVal, W = vb.width, H = vb.height, col = ok ? '#2dffb3' : '#ffffff', g = (cc && cc.card && cc.card.nobars) ? Object.assign({}, CC_G, { tw: 0.36, bw: 0.36, y0: 0.35, y1: 0.668 }) : CC_G, cup = cc && cc.stage === 'cup', cx = W / 2;
             if (cup) { const cy = CC_CUP2.y * H, r = CC_CUP2.r * W;
                 sv.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r * 1.4}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5" stroke-dasharray="4 6"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="2.5" stroke-dasharray="8 6"/><line x1="${cx - 22}" y1="${cy}" x2="${cx + 22}" y2="${cy}" stroke="#000" stroke-width="5"/><line x1="${cx}" y1="${cy - 22}" x2="${cx}" y2="${cy + 22}" stroke="#000" stroke-width="5"/><line x1="${cx - 20}" y1="${cy}" x2="${cx + 20}" y2="${cy}" stroke="${col}" stroke-width="2.5"/><line x1="${cx}" y1="${cy - 20}" x2="${cx}" y2="${cy + 20}" stroke="${col}" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="4" fill="${col}"/>`; return; }
             const y0 = g.y0 * H, y1 = g.y1 * H, L = Math.min(W, H) * 0.07;

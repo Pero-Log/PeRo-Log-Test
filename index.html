@@ -3748,11 +3748,12 @@ ${(k === 'iod' && lv && lv.parts) ? `<div class="rec-meta" style="margin-top:4px
         }
         function renderDashboard() {
             const grid = document.getElementById('dashboardValues'); if (!grid) return;
-            const keys = shownKeys(), h = healthSummary(), cells = [];
+            const keys = Object.keys(thresholds).filter(k => k === 'iod' || iodShow(k)), h = healthSummary(), cells = [];
             keys.forEach(k => {
-                if (k === 'iodt' && keys.includes('iodi')) return;
-                if (k === 'iodi') {
-                    const two = ['iodi', 'iodt'].filter(x => keys.includes(x)).map(x => { const lv = latestValue(x), vs = lv ? valScore(x, lv.v) : null; return { x, lv, vs, lab: thresholds[x].label, c: vs ? (vs.lvl === 0 ? '#3ddc97' : vs.lvl === 1 ? '#ffb84d' : '#ff5a6e') : '#8a97a6' }; });
+                if (k === 'iodi' || k === 'iodt') return;
+                const tsOf = x => { const l = latestValue(x); return l ? l.ts : -1; };
+                if (k === 'iod' && Math.max(tsOf('iodi'), tsOf('iodt')) > tsOf('iod')) {
+                    const two = ['iodi', 'iodt'].map(x => { const lv = latestValue(x), vs = lv ? valScore(x, lv.v) : null; return { x, lv, vs, lab: thresholds[x].label, c: vs ? (vs.lvl === 0 ? '#3ddc97' : vs.lvl === 1 ? '#ffb84d' : '#ff5a6e') : '#8a97a6' }; });
                     const worst = two.reduce((m, o) => o.vs ? Math.max(m, o.vs.lvl) : m, -1), cls2 = worst < 0 ? 'none' : worst === 0 ? 'ok' : worst === 1 ? 'warn' : 'crit';
                     const ts = two.filter(o => o.lv).map(o => o.lv.ts), dt2 = ts.length ? (d => pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.')(new Date(Math.max.apply(null, ts))) : '';
                     const rng = x => 'Soll ' + fmtNum(thresholds[x].minOpt) + '–' + fmtNum(thresholds[x].maxOpt);
